@@ -1,0 +1,877 @@
+<!DOCTYPE html>
+<!--[if lt IE 7]>      <html class="no-js lt-ie9 lt-ie8 lt-ie7" xmlns:lr="http://adobe.com/lrg/0.0"> <![endif]-->
+<!--[if IE 7]>         <html class="no-js lt-ie9 lt-ie8" xmlns:lr="http://adobe.com/lrg/0.0"> <![endif]-->
+<!--[if IE 8]>         <html class="no-js lt-ie9" xmlns:lr="http://adobe.com/lrg/0.0"> <![endif]-->
+<!--[if gt IE 8]><!--> <html class="no-js" xmlns:lr="http://adobe.com/lrg/0.0"> <!--<![endif]-->
+    <head>
+        <meta charset="utf-8">
+        <meta http-equiv="X-UA-Compatible" content="IE=edge">
+        <title>Etude Final Show</title>
+        <meta name="description" content="">
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+        <link rel="stylesheet" type="text/css" href="assets/css/normalize.css">
+        <link rel="stylesheet" type="text/css" href="assets/css/main.css">
+        <link rel="stylesheet" type="text/css" media="screen" title="Custom Settings" href="assets/css/custom.css" >
+        <script src="assets/js/libs/modernizr.custom.23122.js"></script>
+        <style id="mmg-added-styles">
+        /* ===== 2M Media: first-visit tutorial + download button (added) ===== */
+        .mmg-overlay {
+            position: fixed;
+            inset: 0;
+            background: rgba(0, 0, 0, 0.78);
+            z-index: 2147483000;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 24px;
+            box-sizing: border-box;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            opacity: 0;
+            visibility: hidden;
+            transition: opacity 0.25s ease;
+        }
+        .mmg-overlay.is-visible {
+            opacity: 1;
+            visibility: visible;
+        }
+        .mmg-card {
+            background: #ffffff;
+            color: #1a1a1a;
+            max-width: 380px;
+            width: 100%;
+            border-radius: 12px;
+            padding: 30px 26px 24px;
+            box-sizing: border-box;
+            text-align: center;
+            box-shadow: 0 12px 44px rgba(0,0,0,0.4);
+            transform: translateY(10px);
+            transition: transform 0.25s ease;
+        }
+        .mmg-overlay.is-visible .mmg-card {
+            transform: translateY(0);
+        }
+        .mmg-card-icon {
+            width: 52px;
+            height: 52px;
+            border-radius: 50%;
+            background: #111111;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin: 0 auto 18px;
+        }
+        .mmg-card-icon svg {
+            width: 22px;
+            height: 22px;
+            fill: #ffffff;
+        }
+        .mmg-card h2 {
+            font-size: 18px;
+            margin: 0 0 10px;
+            font-weight: 600;
+            letter-spacing: 0.2px;
+        }
+        .mmg-card p {
+            font-size: 14px;
+            line-height: 1.6;
+            margin: 0 0 22px;
+            color: #444444;
+        }
+        .mmg-card button {
+            background: #111111;
+            color: #ffffff;
+            border: none;
+            padding: 11px 30px;
+            border-radius: 999px;
+            font-size: 14px;
+            font-family: inherit;
+            cursor: pointer;
+            letter-spacing: 0.3px;
+            transition: opacity 0.15s ease;
+        }
+        .mmg-card button:hover {
+            opacity: 0.85;
+        }
+        .mmg-card button:focus-visible {
+            outline: 2px solid #111111;
+            outline-offset: 3px;
+        }
+        .mmg-dl-btn {
+            position: fixed;
+            top: 16px;
+            right: 72px;
+            width: 44px;
+            height: 44px;
+            border-radius: 50%;
+            background: rgba(17,17,17,0.6);
+            display: none;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            z-index: 999999;
+            transition: background 0.15s ease, transform 0.1s ease;
+            -webkit-tap-highlight-color: transparent;
+        }
+        .mmg-dl-btn:hover {
+            background: rgba(17,17,17,0.85);
+        }
+        .mmg-dl-btn:active {
+            transform: scale(0.93);
+        }
+        .mmg-dl-btn.is-visible {
+            display: flex;
+        }
+        .mmg-dl-btn:focus-visible {
+            outline: 2px solid #ffffff;
+            outline-offset: 3px;
+        }
+        .mmg-dl-btn svg {
+            width: 19px;
+            height: 19px;
+            fill: #ffffff;
+        }
+        .mmg-dl-btn.is-loading svg {
+            animation: mmg-spin 0.9s linear infinite;
+        }
+        @keyframes mmg-spin {
+            from { transform: rotate(0deg); }
+            to { transform: rotate(360deg); }
+        }
+        @media (max-width: 640px) {
+            .mmg-dl-btn {
+                top: auto;
+                bottom: calc(18px + env(safe-area-inset-bottom, 0px));
+                right: calc(18px + env(safe-area-inset-right, 0px));
+                width: 42px;
+                height: 42px;
+            }
+            .mmg-card {
+                padding: 26px 20px 20px;
+            }
+        }
+        @media (prefers-reduced-motion: reduce) {
+            .mmg-overlay, .mmg-card, .mmg-dl-btn {
+                transition: none !important;
+            }
+            .mmg-dl-btn.is-loading svg {
+                animation: none !important;
+            }
+        }
+        </style>
+    </head>
+    <body class="has-header row-spacing-md" data-pagination-style="scroll" data-target-row-height="200">
+                        <header class="is-fixed">
+            <div class="background"></div>
+            <div class="meta-left">
+                <p id="galleryTitle" class="title">Etude Final Show</p>
+                                <p id="galleryAuthor" class="author">by 2M Photo</p>
+                                </p>
+            </div>
+            <div class="meta-right">
+
+            </div>
+            <ul class="gallery-meta">
+                <li id="buttonFullscreen" title="Fullscreen Mode">
+                    <div class="icon">
+                        <svg version="1.1" id="svgIconFullscreen" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" x="0px" y="0px" viewBox="0 0 18 16" style="enable-background:new 0 0 18 16;" xml:space="preserve">
+                        <g>
+                            <path class="custom-colorable" d="M5.3871,9.95599C5.19136,9.76858,4.99176,9.85763,4.79376,10.0472l-2.86173,2.74138v-1.55466
+                                c0-0.25257-0.21387-0.45733-0.47767-0.45733H0.47767C0.21387,10.7766,0,10.98136,0,11.23393v3.37367v0.93511
+                                C0,15.79524,0.21387,16,0.47767,16h0.97668h3.5238c0.26377,0,0.47764-0.20476,0.47764-0.45729v-0.93511
+                                c0-0.25254-0.21387-0.45733-0.47764-0.45733H3.34554l2.86694-2.7451c0.198-0.18957,0.30914-0.44923,0.11342-0.63664L5.3871,9.95599
+                                z"/>
+                            <path class="custom-colorable" d="M17.52233,10.7766h-0.97672c-0.26377,0-0.47764,0.20476-0.47764,0.45733v1.55466l-2.86172-2.74138
+                                c-0.198-0.18957-0.39764-0.27862-0.59335-0.09121l-0.93879,0.81254c-0.19575,0.18741-0.08458,0.44707,0.11342,0.63664
+                                l2.8669,2.7451h-1.63258c-0.26377,0-0.47764,0.20479-0.47764,0.45733v0.93511c0,0.25254,0.21387,0.45729,0.47764,0.45729h3.52376
+                                h0.97672C17.7861,16,18,15.79524,18,15.54271v-0.93511v-3.37367C18,10.98136,17.7861,10.7766,17.52233,10.7766z"/>
+                            <path class="custom-colorable" d="M3.34554,1.84973h1.63262c0.26377,0,0.47764-0.20479,0.47764-0.45733V0.45733C5.45579,0.20476,5.24193,0,4.97815,0h-3.5238
+                                H0.47767C0.21387,0,0,0.20476,0,0.45733v0.93508v3.3737C0,5.01864,0.21387,5.2234,0.47767,5.2234h0.97668
+                                c0.26381,0,0.47767-0.20476,0.47767-0.45729V3.21142L4.79376,5.9528c0.198,0.18957,0.3976,0.27862,0.59335,0.09121l0.93879-0.81254
+                                C6.52161,5.04409,6.41048,4.7844,6.21247,4.59483L3.34554,1.84973z"/>
+                            <path class="custom-colorable" d="M17.52233,0h-0.97672h-3.52376c-0.26377,0-0.47764,0.20476-0.47764,0.45733v0.93508
+                                c0,0.25254,0.21387,0.45733,0.47764,0.45733h1.63258l-2.8669,2.7451c-0.19801,0.18957-0.30917,0.44926-0.11342,0.63663
+                                l0.93879,0.81254c0.19571,0.18741,0.39535,0.09836,0.59335-0.09121l2.86172-2.74138V4.7661
+                                c0,0.25254,0.21387,0.45729,0.47764,0.45729h0.97672C17.7861,5.2234,18,5.01864,18,4.7661v-3.3737V0.45733
+                                C18,0.20476,17.7861,0,17.52233,0z"/>
+                        </g>
+                        </svg>
+                    </div>
+                </li>
+            </ul>
+        </header>
+                <div id="thumbnailContainer">
+            <div class="thumbnails"></div>
+        </div>
+        <div id="loupeContainer" class="show-corners">
+            <div class="background"></div>
+            <div class="image-container"></div>    
+            <div class="side-navigation">
+                <div class="hotspot" id="hotspotPrevLoupe">
+                    <div class="button" id="buttonPrevSideLoupe">
+                        <svg version="1.1" baseProfile="basic" id="svgIconPrevSideLoupe" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" x="0px" y="0px" width="50px" height="50px" viewBox="0 0 50 50" xml:space="preserve"><path class="icon custom-colorable" fill="#231F20" d="M0,0l0,50h50V0L0,0z M18.491,25.05l9.707-9.264c0.418-0.399,1.092-0.403,1.506-0.008l1.498,1.43c0.413,0.395,0.41,1.039-0.009,1.438l-6.765,6.456l6.613,6.31c0.41,0.392,0.414,1.024,0.008,1.412l-1.471,1.404c-0.406,0.387-1.068,0.384-1.479-0.008l-6.612-6.311L18.491,25.05z"/></svg>
+                    </div>
+                </div>
+                <div class="hotspot" id="hotspotNextLoupe">
+                    <div class="button" id="buttonNextSideLoupe">
+                        <svg version="1.1" baseProfile="basic" id="svgIconNextSideLoupe" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" x="0px" y="0px" width="50px" height="50px" viewBox="0 0 50 50" xml:space="preserve">
+                            <path class="icon custom-colorable" fill="#231F20" d="M0,0v50h50V0H0z M28.513,27.909l-6.612,6.311c-0.411,0.392-1.073,0.395-1.479,0.008l-1.471-1.404 c-0.406-0.388-0.402-1.02,0.008-1.412l6.613-6.31l-6.765-6.456c-0.419-0.399-0.422-1.043-0.009-1.438l1.498-1.43 c0.414-0.395,1.088-0.391,1.506,0.008l9.707,9.264L28.513,27.909z"/>
+                        </svg>
+                    </div>
+                </div>
+            </div>
+            <div class="lateral-nav-container">
+                <ul class="lateral-nav">
+                    <li id="buttonPrev">
+                        <svg version="1.1" id="svgIconPrevLoupe" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" x="0px" y="0px" viewBox="0 0 45 45" style="enable-background:new 0 0 45 45;" xml:space="preserve">
+                            <style type="text/css">
+                                .st0{fill-rule:evenodd;clip-rule:evenodd;fill:#231F20;}
+                            </style>
+                            <path class="icon custom-colorable" d="M25.20105,14.76864l-8.2004,7.773l2.5314,2.3992l5.5858,5.2952c0.3469,0.3289,0.9064,0.3318,1.2497,0.0065
+                                l1.2431-1.1783c0.3429-0.3252,0.3398-0.8555-0.0071-1.1846l-5.5864-5.2948l5.7149-5.4171c0.3535-0.3349,0.3568-0.875,0.0074-1.2063
+                                l-1.2657-1.1995C26.12435,14.43064,25.55435,14.43354,25.20105,14.76864z"/>
+                        </svg>
+                    </li>
+                    <li class="count"><span id="countCurrent"></span> of <span id="countTotal"></span></li>
+                    <li id="buttonNext">
+                        <svg version="1.1" id="svgIconNextLoupe" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" x="0px" y="0px" viewBox="0 0 45 45" style="enable-background:new 0 0 45 45;" xml:space="preserve">
+                            <style type="text/css">
+                                .st0{fill-rule:evenodd;clip-rule:evenodd;fill:#231F20;}
+                            </style>
+                            <path class="icon custom-colorable" d="M19.79895,14.76864l8.2004,7.773l-2.5314,2.3992l-5.5858,5.2952c-0.3469,0.3289-0.9064,0.3318-1.2497,0.0065
+                                l-1.2431-1.1783c-0.3429-0.3252-0.3398-0.8555,0.0071-1.1846l5.5864-5.2948l-5.7149-5.4171
+                                c-0.3535-0.3349-0.3568-0.875-0.0074-1.2063l1.2657-1.1995C18.87565,14.43064,19.44565,14.43354,19.79895,14.76864z"/>
+                        </svg>
+                    </li>
+                </ul>
+            </div>
+            <div class="info-container">
+                <div id="loupeMeta"></div>
+            </div>
+            <div id="loupeCloseButton">
+                <svg version="1.1" id="svgIconLoupeClose" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" x="0px" y="0px"
+                     viewBox="0 0 45 45" style="enable-background:new 0 0 45 45;" xml:space="preserve">
+                    <path class="shape-x custom-colorable" d="M14.77881,17.30074l5.212,5.2222l-5.0831,5.0924c-0.3476,0.3484-0.5746,0.7624-0.2308,1.1067l1.5682,1.4763
+                        c0.3436,0.3443,0.8045,0.2596,1.1521-0.0886l5.0825-5.093l5.2119,5.222c0.3536,0.3547,0.9244,0.3578,1.2741,0.0073l1.2677-1.27
+                        c0.3497-0.3507,0.3465-0.9224-0.0071-1.2768l-5.2119-5.2221l5.0828-5.0925c0.3475-0.3485,0.5429-0.8259,0.1994-1.1702
+                        l-1.6474-1.4921c-0.3438-0.3443-0.6936-0.1803-1.0411,0.1679l-5.0828,5.0929l-5.212-5.222
+                        c-0.3537-0.3546-0.9241-0.3577-1.2742-0.007l-1.2672,1.2698C14.42171,16.37464,14.42491,16.94624,14.77881,17.30074z"/>
+                </svg>
+            </div>
+        </div>
+        <script type="text/javascript">
+            var LR = LR || {};
+            LR.images = [                                                                                        {"id": "373538", "largeWidth": "675", "largeHeight": "1200", "exportFilename": "_2MP6505", "title": "", "caption" : ""},
+                         {"id": "373539", "largeWidth": "675", "largeHeight": "1200", "exportFilename": "_2MP6508", "title": "", "caption" : ""},
+                         {"id": "373541", "largeWidth": "1200", "largeHeight": "675", "exportFilename": "_2MP6510", "title": "", "caption" : ""},
+                         {"id": "373542", "largeWidth": "675", "largeHeight": "1200", "exportFilename": "_2MP6515", "title": "", "caption" : ""},
+                         {"id": "373544", "largeWidth": "675", "largeHeight": "1200", "exportFilename": "_2MP6529", "title": "", "caption" : ""},
+                         {"id": "373546", "largeWidth": "675", "largeHeight": "1200", "exportFilename": "_2MP6531", "title": "", "caption" : ""},
+                         {"id": "373548", "largeWidth": "675", "largeHeight": "1200", "exportFilename": "_2MP6533", "title": "", "caption" : ""},
+                         {"id": "373549", "largeWidth": "675", "largeHeight": "1200", "exportFilename": "_2MP6534", "title": "", "caption" : ""},
+                         {"id": "373550", "largeWidth": "675", "largeHeight": "1200", "exportFilename": "_2MP6535", "title": "", "caption" : ""},
+                         {"id": "373551", "largeWidth": "675", "largeHeight": "1200", "exportFilename": "_2MP6536", "title": "", "caption" : ""},
+                         {"id": "373552", "largeWidth": "675", "largeHeight": "1200", "exportFilename": "_2MP6537", "title": "", "caption" : ""},
+                         {"id": "373553", "largeWidth": "675", "largeHeight": "1200", "exportFilename": "_2MP6538", "title": "", "caption" : ""},
+                         {"id": "373554", "largeWidth": "675", "largeHeight": "1200", "exportFilename": "_2MP6540", "title": "", "caption" : ""},
+                         {"id": "373555", "largeWidth": "675", "largeHeight": "1200", "exportFilename": "_2MP6541", "title": "", "caption" : ""},
+                         {"id": "373556", "largeWidth": "675", "largeHeight": "1200", "exportFilename": "_2MP6542", "title": "", "caption" : ""},
+                         {"id": "373557", "largeWidth": "675", "largeHeight": "1200", "exportFilename": "_2MP6543", "title": "", "caption" : ""},
+                         {"id": "373558", "largeWidth": "675", "largeHeight": "1200", "exportFilename": "_2MP6544", "title": "", "caption" : ""},
+                         {"id": "373559", "largeWidth": "799", "largeHeight": "1200", "exportFilename": "_2MP6546", "title": "", "caption" : ""},
+                         {"id": "373569", "largeWidth": "675", "largeHeight": "1200", "exportFilename": "_2MP6560", "title": "", "caption" : ""},
+                         {"id": "373570", "largeWidth": "675", "largeHeight": "1200", "exportFilename": "_2MP6561", "title": "", "caption" : ""},
+                         {"id": "373571", "largeWidth": "675", "largeHeight": "1200", "exportFilename": "_2MP6562", "title": "", "caption" : ""},
+                         {"id": "373572", "largeWidth": "1200", "largeHeight": "800", "exportFilename": "_2MP6563", "title": "", "caption" : ""},
+                         {"id": "373573", "largeWidth": "1200", "largeHeight": "675", "exportFilename": "_2MP6564", "title": "", "caption" : ""},
+                         {"id": "373574", "largeWidth": "1200", "largeHeight": "675", "exportFilename": "_2MP6565", "title": "", "caption" : ""},
+                         {"id": "373575", "largeWidth": "1200", "largeHeight": "675", "exportFilename": "_2MP6567", "title": "", "caption" : ""},
+                         {"id": "373576", "largeWidth": "1200", "largeHeight": "675", "exportFilename": "_2MP6568", "title": "", "caption" : ""},
+                         {"id": "373577", "largeWidth": "1200", "largeHeight": "675", "exportFilename": "_2MP6569", "title": "", "caption" : ""},
+                         {"id": "373578", "largeWidth": "1200", "largeHeight": "675", "exportFilename": "_2MP6570", "title": "", "caption" : ""},
+                         {"id": "373579", "largeWidth": "643", "largeHeight": "1200", "exportFilename": "_2MP6571", "title": "", "caption" : ""},
+                         {"id": "373584", "largeWidth": "675", "largeHeight": "1200", "exportFilename": "_2MP6577", "title": "", "caption" : ""},
+                         {"id": "373585", "largeWidth": "675", "largeHeight": "1200", "exportFilename": "_2MP6578", "title": "", "caption" : ""},
+                         {"id": "373587", "largeWidth": "675", "largeHeight": "1200", "exportFilename": "_2MP6580", "title": "", "caption" : ""},
+                         {"id": "373588", "largeWidth": "675", "largeHeight": "1200", "exportFilename": "_2MP6581", "title": "", "caption" : ""},
+                         {"id": "373589", "largeWidth": "675", "largeHeight": "1200", "exportFilename": "_2MP6582", "title": "", "caption" : ""},
+                         {"id": "373590", "largeWidth": "675", "largeHeight": "1200", "exportFilename": "_2MP6583", "title": "", "caption" : ""},
+                         {"id": "373591", "largeWidth": "1200", "largeHeight": "675", "exportFilename": "_2MP6584", "title": "", "caption" : ""},
+                         {"id": "373592", "largeWidth": "1200", "largeHeight": "675", "exportFilename": "_2MP6585", "title": "", "caption" : ""},
+                         {"id": "373593", "largeWidth": "675", "largeHeight": "1200", "exportFilename": "_2MP6587", "title": "", "caption" : ""},
+                         {"id": "373596", "largeWidth": "675", "largeHeight": "1200", "exportFilename": "_2MP6591", "title": "", "caption" : ""},
+                         {"id": "373607", "largeWidth": "1200", "largeHeight": "675", "exportFilename": "_2MP6611", "title": "", "caption" : ""},
+                         {"id": "373612", "largeWidth": "676", "largeHeight": "1200", "exportFilename": "_2MP6617", "title": "", "caption" : ""},
+                         {"id": "373618", "largeWidth": "675", "largeHeight": "1200", "exportFilename": "_2MP6628", "title": "", "caption" : ""},
+                         {"id": "373619", "largeWidth": "675", "largeHeight": "1200", "exportFilename": "_2MP6631", "title": "", "caption" : ""},
+                         {"id": "373620", "largeWidth": "675", "largeHeight": "1200", "exportFilename": "_2MP6632", "title": "", "caption" : ""},
+                         {"id": "373642", "largeWidth": "1200", "largeHeight": "675", "exportFilename": "_2MP6663", "title": "", "caption" : ""},
+                         {"id": "373643", "largeWidth": "1200", "largeHeight": "675", "exportFilename": "_2MP6667", "title": "", "caption" : ""},
+                         {"id": "373644", "largeWidth": "675", "largeHeight": "1200", "exportFilename": "_2MP6669", "title": "", "caption" : ""},
+                         {"id": "373645", "largeWidth": "675", "largeHeight": "1200", "exportFilename": "_2MP6673", "title": "", "caption" : ""},
+                         {"id": "373651", "largeWidth": "1200", "largeHeight": "800", "exportFilename": "_2MP6679", "title": "", "caption" : ""},
+                         {"id": "373652", "largeWidth": "1200", "largeHeight": "675", "exportFilename": "_2MP6680", "title": "", "caption" : ""},
+                         {"id": "373653", "largeWidth": "1200", "largeHeight": "675", "exportFilename": "_2MP6681", "title": "", "caption" : ""},
+                         {"id": "373665", "largeWidth": "1200", "largeHeight": "675", "exportFilename": "_2MP6696", "title": "", "caption" : ""},
+                         {"id": "373666", "largeWidth": "1200", "largeHeight": "675", "exportFilename": "_2MP6697", "title": "", "caption" : ""},
+                         {"id": "373669", "largeWidth": "1200", "largeHeight": "675", "exportFilename": "_2MP6700", "title": "", "caption" : ""},
+                         {"id": "373670", "largeWidth": "1200", "largeHeight": "675", "exportFilename": "_2MP6701", "title": "", "caption" : ""},
+                         {"id": "373673", "largeWidth": "1200", "largeHeight": "675", "exportFilename": "_2MP6704", "title": "", "caption" : ""},
+                         {"id": "373683", "largeWidth": "1200", "largeHeight": "675", "exportFilename": "_2MP6717", "title": "", "caption" : ""},
+                         {"id": "373684", "largeWidth": "675", "largeHeight": "1200", "exportFilename": "_2MP6718", "title": "", "caption" : ""},
+                         {"id": "373685", "largeWidth": "675", "largeHeight": "1200", "exportFilename": "_2MP6719", "title": "", "caption" : ""},
+                         {"id": "373686", "largeWidth": "675", "largeHeight": "1200", "exportFilename": "_2MP6720", "title": "", "caption" : ""},
+                         {"id": "373690", "largeWidth": "675", "largeHeight": "1200", "exportFilename": "_2MP6726", "title": "", "caption" : ""},
+                         {"id": "373694", "largeWidth": "675", "largeHeight": "1200", "exportFilename": "_2MP6732", "title": "", "caption" : ""},
+                         {"id": "373700", "largeWidth": "1200", "largeHeight": "675", "exportFilename": "_2MP6740", "title": "", "caption" : ""},
+                         {"id": "373704", "largeWidth": "1200", "largeHeight": "675", "exportFilename": "_2MP6745", "title": "", "caption" : ""},
+                         {"id": "373731", "largeWidth": "1200", "largeHeight": "675", "exportFilename": "_2MP6783", "title": "", "caption" : ""},
+                         {"id": "373740", "largeWidth": "1200", "largeHeight": "675", "exportFilename": "_2MP6806", "title": "", "caption" : ""},
+                         {"id": "373741", "largeWidth": "1200", "largeHeight": "675", "exportFilename": "_2MP6807", "title": "", "caption" : ""},
+                         {"id": "373748", "largeWidth": "675", "largeHeight": "1200", "exportFilename": "_2MP6823", "title": "", "caption" : ""},
+                         {"id": "373753", "largeWidth": "675", "largeHeight": "1200", "exportFilename": "_2MP6828", "title": "", "caption" : ""},
+                         {"id": "373771", "largeWidth": "1200", "largeHeight": "675", "exportFilename": "_2MP6853", "title": "", "caption" : ""},
+                         {"id": "373808", "largeWidth": "675", "largeHeight": "1200", "exportFilename": "_2MP6909", "title": "", "caption" : ""},
+                         {"id": "373810", "largeWidth": "675", "largeHeight": "1200", "exportFilename": "_2MP6913", "title": "", "caption" : ""},
+                         {"id": "373815", "largeWidth": "675", "largeHeight": "1200", "exportFilename": "_2MP6923", "title": "", "caption" : ""},
+                         {"id": "373817", "largeWidth": "676", "largeHeight": "1200", "exportFilename": "_2MP6925", "title": "", "caption" : ""},
+                         {"id": "373838", "largeWidth": "675", "largeHeight": "1200", "exportFilename": "_2MP6962", "title": "", "caption" : ""},
+                         {"id": "373844", "largeWidth": "675", "largeHeight": "1200", "exportFilename": "_2MP6969", "title": "", "caption" : ""},
+                         {"id": "373848", "largeWidth": "675", "largeHeight": "1200", "exportFilename": "_2MP6973", "title": "", "caption" : ""},
+                         {"id": "373854", "largeWidth": "675", "largeHeight": "1200", "exportFilename": "_2MP6983", "title": "", "caption" : ""},
+                         {"id": "373855", "largeWidth": "675", "largeHeight": "1200", "exportFilename": "_2MP6984", "title": "", "caption" : ""},
+                         {"id": "373868", "largeWidth": "1200", "largeHeight": "675", "exportFilename": "_2MP7007", "title": "", "caption" : ""},
+                         {"id": "373870", "largeWidth": "675", "largeHeight": "1200", "exportFilename": "_2MP7013", "title": "", "caption" : ""},
+                         {"id": "373878", "largeWidth": "675", "largeHeight": "1200", "exportFilename": "_2MP7021", "title": "", "caption" : ""},
+                         {"id": "373889", "largeWidth": "676", "largeHeight": "1200", "exportFilename": "_2MP7034", "title": "", "caption" : ""},
+                         {"id": "373891", "largeWidth": "675", "largeHeight": "1200", "exportFilename": "_2MP7036", "title": "", "caption" : ""},
+                         {"id": "373898", "largeWidth": "675", "largeHeight": "1200", "exportFilename": "_2MP7053", "title": "", "caption" : ""},
+                         {"id": "373908", "largeWidth": "675", "largeHeight": "1200", "exportFilename": "_2MP7064", "title": "", "caption" : ""},
+                         {"id": "373909", "largeWidth": "675", "largeHeight": "1200", "exportFilename": "_2MP7065", "title": "", "caption" : ""},
+                         {"id": "373958", "largeWidth": "800", "largeHeight": "1200", "exportFilename": "_2MP7123", "title": "", "caption" : ""},
+                         {"id": "373959", "largeWidth": "675", "largeHeight": "1200", "exportFilename": "_2MP7124", "title": "", "caption" : ""},
+                         {"id": "373973", "largeWidth": "675", "largeHeight": "1200", "exportFilename": "_2MP7140", "title": "", "caption" : ""},
+                         {"id": "374001", "largeWidth": "675", "largeHeight": "1200", "exportFilename": "_2MP7168", "title": "", "caption" : ""},
+                         {"id": "374003", "largeWidth": "675", "largeHeight": "1200", "exportFilename": "_2MP7170", "title": "", "caption" : ""},
+                         {"id": "374009", "largeWidth": "675", "largeHeight": "1200", "exportFilename": "_2MP7177", "title": "", "caption" : ""},
+                         {"id": "374012", "largeWidth": "675", "largeHeight": "1200", "exportFilename": "_2MP7180", "title": "", "caption" : ""},
+                         {"id": "374027", "largeWidth": "675", "largeHeight": "1200", "exportFilename": "_2MP7196", "title": "", "caption" : ""},
+                         {"id": "374058", "largeWidth": "800", "largeHeight": "1200", "exportFilename": "_2MP7236", "title": "", "caption" : ""},
+                         {"id": "374066", "largeWidth": "675", "largeHeight": "1200", "exportFilename": "_2MP7253", "title": "", "caption" : ""},
+                         {"id": "374072", "largeWidth": "675", "largeHeight": "1200", "exportFilename": "_2MP7260", "title": "", "caption" : ""},
+                         {"id": "374080", "largeWidth": "675", "largeHeight": "1200", "exportFilename": "_2MP7270", "title": "", "caption" : ""},
+                         {"id": "374092", "largeWidth": "675", "largeHeight": "1200", "exportFilename": "_2MP7287", "title": "", "caption" : ""},
+                         {"id": "374110", "largeWidth": "676", "largeHeight": "1200", "exportFilename": "_2MP7317", "title": "", "caption" : ""},
+                         {"id": "374112", "largeWidth": "675", "largeHeight": "1200", "exportFilename": "_2MP7320", "title": "", "caption" : ""},
+                         {"id": "374114", "largeWidth": "676", "largeHeight": "1200", "exportFilename": "_2MP7322", "title": "", "caption" : ""},
+                         {"id": "374119", "largeWidth": "1200", "largeHeight": "675", "exportFilename": "_2MP7328", "title": "", "caption" : ""},
+                         {"id": "374120", "largeWidth": "1200", "largeHeight": "675", "exportFilename": "_2MP7330", "title": "", "caption" : ""},
+                         {"id": "374122", "largeWidth": "1200", "largeHeight": "675", "exportFilename": "_2MP7332", "title": "", "caption" : ""},
+                         {"id": "374125", "largeWidth": "1200", "largeHeight": "675", "exportFilename": "_2MP7335", "title": "", "caption" : ""},
+                         {"id": "374145", "largeWidth": "675", "largeHeight": "1200", "exportFilename": "_2MP7356", "title": "", "caption" : ""},
+                         {"id": "374148", "largeWidth": "675", "largeHeight": "1200", "exportFilename": "_2MP7359", "title": "", "caption" : ""},
+                         {"id": "374150", "largeWidth": "675", "largeHeight": "1200", "exportFilename": "_2MP7361", "title": "", "caption" : ""},
+                         {"id": "374171", "largeWidth": "675", "largeHeight": "1200", "exportFilename": "_2MP7391", "title": "", "caption" : ""},
+                         {"id": "374181", "largeWidth": "675", "largeHeight": "1200", "exportFilename": "_2MP7402", "title": "", "caption" : ""},
+                         {"id": "374185", "largeWidth": "675", "largeHeight": "1200", "exportFilename": "_2MP7406", "title": "", "caption" : ""},
+                         {"id": "374186", "largeWidth": "675", "largeHeight": "1200", "exportFilename": "_2MP7407", "title": "", "caption" : ""},
+                         {"id": "374188", "largeWidth": "675", "largeHeight": "1200", "exportFilename": "_2MP7409", "title": "", "caption" : ""},
+                         {"id": "374203", "largeWidth": "675", "largeHeight": "1200", "exportFilename": "_2MP7434", "title": "", "caption" : ""},
+                         {"id": "374207", "largeWidth": "675", "largeHeight": "1200", "exportFilename": "_2MP7453", "title": "", "caption" : ""},
+                         {"id": "374218", "largeWidth": "675", "largeHeight": "1200", "exportFilename": "_2MP7470", "title": "", "caption" : ""},
+                         {"id": "374223", "largeWidth": "675", "largeHeight": "1200", "exportFilename": "_2MP7481", "title": "", "caption" : ""},
+                         {"id": "374231", "largeWidth": "675", "largeHeight": "1200", "exportFilename": "_2MP7494", "title": "", "caption" : ""},
+                         {"id": "374234", "largeWidth": "675", "largeHeight": "1200", "exportFilename": "_2MP7497", "title": "", "caption" : ""},
+                         {"id": "374247", "largeWidth": "675", "largeHeight": "1200", "exportFilename": "_2MP7519", "title": "", "caption" : ""},
+                         {"id": "374248", "largeWidth": "675", "largeHeight": "1200", "exportFilename": "_2MP7523", "title": "", "caption" : ""},
+                         {"id": "374253", "largeWidth": "676", "largeHeight": "1200", "exportFilename": "_2MP7534", "title": "", "caption" : ""},
+                         {"id": "374267", "largeWidth": "675", "largeHeight": "1200", "exportFilename": "_2MP7551", "title": "", "caption" : ""},
+                         {"id": "374281", "largeWidth": "675", "largeHeight": "1200", "exportFilename": "_2MP7568", "title": "", "caption" : ""},
+                         {"id": "374284", "largeWidth": "675", "largeHeight": "1200", "exportFilename": "_2MP7572", "title": "", "caption" : ""},
+                         {"id": "374304", "largeWidth": "675", "largeHeight": "1200", "exportFilename": "_2MP7615", "title": "", "caption" : ""},
+                         {"id": "374314", "largeWidth": "675", "largeHeight": "1200", "exportFilename": "_2MP7629", "title": "", "caption" : ""},
+                         {"id": "374315", "largeWidth": "1200", "largeHeight": "675", "exportFilename": "_2MP7630", "title": "", "caption" : ""},
+                         {"id": "374316", "largeWidth": "675", "largeHeight": "1200", "exportFilename": "_2MP7631", "title": "", "caption" : ""},
+                         {"id": "374344", "largeWidth": "675", "largeHeight": "1200", "exportFilename": "_2MP7662", "title": "", "caption" : ""},
+                         {"id": "374345", "largeWidth": "675", "largeHeight": "1200", "exportFilename": "_2MP7663", "title": "", "caption" : ""},
+                         {"id": "374348", "largeWidth": "675", "largeHeight": "1200", "exportFilename": "_2MP7666", "title": "", "caption" : ""},
+                         {"id": "374350", "largeWidth": "675", "largeHeight": "1200", "exportFilename": "_2MP7668", "title": "", "caption" : ""},
+                         {"id": "374353", "largeWidth": "675", "largeHeight": "1200", "exportFilename": "_2MP7671", "title": "", "caption" : ""},
+                         {"id": "374355", "largeWidth": "676", "largeHeight": "1200", "exportFilename": "_2MP7673", "title": "", "caption" : ""},
+                         {"id": "374357", "largeWidth": "675", "largeHeight": "1200", "exportFilename": "_2MP7677", "title": "", "caption" : ""},
+                         {"id": "374360", "largeWidth": "1200", "largeHeight": "675", "exportFilename": "_2MP7683", "title": "", "caption" : ""},
+                         {"id": "374366", "largeWidth": "675", "largeHeight": "1200", "exportFilename": "_2MP7690", "title": "", "caption" : ""},
+                         {"id": "374367", "largeWidth": "675", "largeHeight": "1200", "exportFilename": "_2MP7691", "title": "", "caption" : ""},
+                         {"id": "374369", "largeWidth": "675", "largeHeight": "1200", "exportFilename": "_2MP7707", "title": "", "caption" : ""},
+                         {"id": "374370", "largeWidth": "675", "largeHeight": "1200", "exportFilename": "_2MP7708", "title": "", "caption" : ""},
+                         {"id": "374375", "largeWidth": "675", "largeHeight": "1200", "exportFilename": "_2MP7716", "title": "", "caption" : ""},
+                         {"id": "374377", "largeWidth": "675", "largeHeight": "1200", "exportFilename": "_2MP7718", "title": "", "caption" : ""},
+                         {"id": "374381", "largeWidth": "675", "largeHeight": "1200", "exportFilename": "_2MP7722", "title": "", "caption" : ""},
+                         {"id": "374382", "largeWidth": "675", "largeHeight": "1200", "exportFilename": "_2MP7723", "title": "", "caption" : ""},
+                         {"id": "374388", "largeWidth": "675", "largeHeight": "1200", "exportFilename": "_2MP7737", "title": "", "caption" : ""},
+                         {"id": "374389", "largeWidth": "675", "largeHeight": "1200", "exportFilename": "_2MP7738", "title": "", "caption" : ""},
+                         {"id": "374396", "largeWidth": "675", "largeHeight": "1200", "exportFilename": "_2MP7745", "title": "", "caption" : ""},
+                         {"id": "374401", "largeWidth": "1200", "largeHeight": "675", "exportFilename": "_2MP7750", "title": "", "caption" : ""},
+                         {"id": "374408", "largeWidth": "1200", "largeHeight": "800", "exportFilename": "_2MP7757", "title": "", "caption" : ""},
+                         {"id": "374412", "largeWidth": "1200", "largeHeight": "675", "exportFilename": "_2MP7766", "title": "", "caption" : ""},
+                         {"id": "374413", "largeWidth": "1200", "largeHeight": "675", "exportFilename": "_2MP7767", "title": "", "caption" : ""},
+                         {"id": "374416", "largeWidth": "1200", "largeHeight": "675", "exportFilename": "_2MP7771", "title": "", "caption" : ""},
+                         {"id": "374423", "largeWidth": "675", "largeHeight": "1200", "exportFilename": "_2MP7778", "title": "", "caption" : ""},
+                         {"id": "374424", "largeWidth": "675", "largeHeight": "1200", "exportFilename": "_2MP7779", "title": "", "caption" : ""},
+                         {"id": "374428", "largeWidth": "675", "largeHeight": "1200", "exportFilename": "_2MP7784", "title": "", "caption" : ""},
+                         {"id": "374434", "largeWidth": "675", "largeHeight": "1200", "exportFilename": "_2MP7795", "title": "", "caption" : ""},
+                         {"id": "374440", "largeWidth": "1200", "largeHeight": "675", "exportFilename": "_2MP7801", "title": "", "caption" : ""},
+                         {"id": "374441", "largeWidth": "1200", "largeHeight": "675", "exportFilename": "_2MP7803", "title": "", "caption" : ""},
+                         {"id": "374448", "largeWidth": "675", "largeHeight": "1200", "exportFilename": "_2MP7810", "title": "", "caption" : ""},
+                         {"id": "374453", "largeWidth": "675", "largeHeight": "1200", "exportFilename": "_2MP7815", "title": "", "caption" : ""},
+                         {"id": "374458", "largeWidth": "675", "largeHeight": "1200", "exportFilename": "_2MP7820", "title": "", "caption" : ""},
+                         {"id": "374465", "largeWidth": "675", "largeHeight": "1200", "exportFilename": "_2MP7827", "title": "", "caption" : ""},
+                         {"id": "374469", "largeWidth": "1200", "largeHeight": "675", "exportFilename": "_2MP7832", "title": "", "caption" : ""},
+                         {"id": "374474", "largeWidth": "1200", "largeHeight": "675", "exportFilename": "_2MP7838", "title": "", "caption" : ""},
+                         {"id": "374478", "largeWidth": "675", "largeHeight": "1200", "exportFilename": "_2MP7843", "title": "", "caption" : ""},
+                         {"id": "374481", "largeWidth": "675", "largeHeight": "1200", "exportFilename": "_2MP7846", "title": "", "caption" : ""},
+                         {"id": "374486", "largeWidth": "675", "largeHeight": "1200", "exportFilename": "_2MP7854", "title": "", "caption" : ""},
+                         {"id": "374487", "largeWidth": "675", "largeHeight": "1200", "exportFilename": "_2MP7855", "title": "", "caption" : ""},
+                         {"id": "374488", "largeWidth": "675", "largeHeight": "1200", "exportFilename": "_2MP7861", "title": "", "caption" : ""},
+                         {"id": "374495", "largeWidth": "675", "largeHeight": "1200", "exportFilename": "_2MP7869", "title": "", "caption" : ""},
+                         {"id": "374517", "largeWidth": "675", "largeHeight": "1200", "exportFilename": "_2MP7903", "title": "", "caption" : ""},
+                         {"id": "374522", "largeWidth": "675", "largeHeight": "1200", "exportFilename": "_2MP7908", "title": "", "caption" : ""},
+                         {"id": "374523", "largeWidth": "675", "largeHeight": "1200", "exportFilename": "_2MP7909", "title": "", "caption" : ""},
+                         {"id": "374524", "largeWidth": "675", "largeHeight": "1200", "exportFilename": "_2MP7910", "title": "", "caption" : ""},
+                         {"id": "374526", "largeWidth": "800", "largeHeight": "1200", "exportFilename": "_2MP7912", "title": "", "caption" : ""},
+                         {"id": "374537", "largeWidth": "675", "largeHeight": "1200", "exportFilename": "_2MP7923", "title": "", "caption" : ""},
+                         {"id": "374551", "largeWidth": "675", "largeHeight": "1200", "exportFilename": "_2MP7942", "title": "", "caption" : ""},
+                         {"id": "374553", "largeWidth": "675", "largeHeight": "1200", "exportFilename": "_2MP7944", "title": "", "caption" : ""},
+                         {"id": "374560", "largeWidth": "675", "largeHeight": "1200", "exportFilename": "_2MP7954", "title": "", "caption" : ""},
+                         {"id": "374561", "largeWidth": "800", "largeHeight": "1200", "exportFilename": "_2MP7955", "title": "", "caption" : ""},
+                         {"id": "374565", "largeWidth": "675", "largeHeight": "1200", "exportFilename": "_2MP7959", "title": "", "caption" : ""},
+                         {"id": "374567", "largeWidth": "675", "largeHeight": "1200", "exportFilename": "_2MP7962", "title": "", "caption" : ""},
+                         {"id": "374568", "largeWidth": "675", "largeHeight": "1200", "exportFilename": "_2MP7963", "title": "", "caption" : ""},
+                         {"id": "374569", "largeWidth": "1200", "largeHeight": "1200", "exportFilename": "_2MP7967", "title": "", "caption" : ""},
+                         {"id": "374570", "largeWidth": "672", "largeHeight": "1200", "exportFilename": "_2MP7968", "title": "", "caption" : ""},
+                         {"id": "485486", "largeWidth": "675", "largeHeight": "1200", "exportFilename": "_2MP7968_1", "title": "", "caption" : ""},
+                         {"id": "374574", "largeWidth": "1200", "largeHeight": "675", "exportFilename": "_2MP7974", "title": "", "caption" : ""},
+                         {"id": "374575", "largeWidth": "1200", "largeHeight": "675", "exportFilename": "_2MP7979", "title": "", "caption" : ""},
+                         {"id": "374578", "largeWidth": "1200", "largeHeight": "675", "exportFilename": "_2MP7982", "title": "", "caption" : ""},
+                         {"id": "374579", "largeWidth": "675", "largeHeight": "1200", "exportFilename": "_2MP7983", "title": "", "caption" : ""},
+                         {"id": "374583", "largeWidth": "675", "largeHeight": "1200", "exportFilename": "_2MP7989", "title": "", "caption" : ""},
+                         {"id": "374593", "largeWidth": "675", "largeHeight": "1200", "exportFilename": "_2MP8006", "title": "", "caption" : ""},
+                         {"id": "374610", "largeWidth": "675", "largeHeight": "1200", "exportFilename": "_2MP8031", "title": "", "caption" : ""},
+                         {"id": "374620", "largeWidth": "675", "largeHeight": "1200", "exportFilename": "_2MP8053", "title": "", "caption" : ""},
+                         {"id": "374622", "largeWidth": "675", "largeHeight": "1200", "exportFilename": "_2MP8055", "title": "", "caption" : ""},
+                         {"id": "374624", "largeWidth": "1200", "largeHeight": "675", "exportFilename": "_2MP8057", "title": "", "caption" : ""},
+                         {"id": "374625", "largeWidth": "1200", "largeHeight": "675", "exportFilename": "_2MP8058", "title": "", "caption" : ""},
+                         {"id": "374626", "largeWidth": "675", "largeHeight": "1200", "exportFilename": "_2MP8059", "title": "", "caption" : ""},
+                         {"id": "374627", "largeWidth": "675", "largeHeight": "1200", "exportFilename": "_2MP8062", "title": "", "caption" : ""},
+                         {"id": "374628", "largeWidth": "675", "largeHeight": "1200", "exportFilename": "_2MP8063", "title": "", "caption" : ""},
+                         {"id": "374631", "largeWidth": "675", "largeHeight": "1200", "exportFilename": "_2MP8074", "title": "", "caption" : ""},
+                         {"id": "374632", "largeWidth": "675", "largeHeight": "1200", "exportFilename": "_2MP8075", "title": "", "caption" : ""},
+                         {"id": "374637", "largeWidth": "675", "largeHeight": "1200", "exportFilename": "_2MP8082", "title": "", "caption" : ""},
+                         {"id": "374639", "largeWidth": "675", "largeHeight": "1200", "exportFilename": "_2MP8084", "title": "", "caption" : ""},
+                         {"id": "374641", "largeWidth": "675", "largeHeight": "1200", "exportFilename": "_2MP8086", "title": "", "caption" : ""},
+                         {"id": "374645", "largeWidth": "675", "largeHeight": "1200", "exportFilename": "_2MP8090", "title": "", "caption" : ""},
+                         {"id": "374648", "largeWidth": "675", "largeHeight": "1200", "exportFilename": "_2MP8093", "title": "", "caption" : ""},
+                         {"id": "374649", "largeWidth": "675", "largeHeight": "1200", "exportFilename": "_2MP8094", "title": "", "caption" : ""},
+                         {"id": "374650", "largeWidth": "675", "largeHeight": "1200", "exportFilename": "_2MP8095", "title": "", "caption" : ""},
+                         {"id": "374652", "largeWidth": "675", "largeHeight": "1200", "exportFilename": "_2MP8097", "title": "", "caption" : ""},
+                         {"id": "374653", "largeWidth": "675", "largeHeight": "1200", "exportFilename": "_2MP8098", "title": "", "caption" : ""},
+                         {"id": "374660", "largeWidth": "675", "largeHeight": "1200", "exportFilename": "_2MP8109", "title": "", "caption" : ""},
+                         {"id": "374680", "largeWidth": "1200", "largeHeight": "675", "exportFilename": "_2MP8132", "title": "", "caption" : ""},
+                         {"id": "374681", "largeWidth": "1200", "largeHeight": "675", "exportFilename": "_2MP8133", "title": "", "caption" : ""},
+                         {"id": "374702", "largeWidth": "675", "largeHeight": "1200", "exportFilename": "_2MP8157", "title": "", "caption" : ""},
+                         {"id": "374709", "largeWidth": "675", "largeHeight": "1200", "exportFilename": "_2MP8164", "title": "", "caption" : ""},
+                         {"id": "374715", "largeWidth": "1200", "largeHeight": "675", "exportFilename": "_2MP8172", "title": "", "caption" : ""},
+                         {"id": "374716", "largeWidth": "1200", "largeHeight": "675", "exportFilename": "_2MP8173", "title": "", "caption" : ""},
+                         {"id": "374717", "largeWidth": "675", "largeHeight": "1200", "exportFilename": "_2MP8174", "title": "", "caption" : ""},
+                         {"id": "374718", "largeWidth": "675", "largeHeight": "1200", "exportFilename": "_2MP8175", "title": "", "caption" : ""},
+                         {"id": "374758", "largeWidth": "675", "largeHeight": "1200", "exportFilename": "_2MP8228", "title": "", "caption" : ""},
+                         {"id": "374759", "largeWidth": "675", "largeHeight": "1200", "exportFilename": "_2MP8229", "title": "", "caption" : ""},
+                         {"id": "374760", "largeWidth": "1200", "largeHeight": "675", "exportFilename": "_2MP8230", "title": "", "caption" : ""},
+                         {"id": "374761", "largeWidth": "675", "largeHeight": "1200", "exportFilename": "_2MP8231", "title": "", "caption" : ""},
+                         {"id": "374763", "largeWidth": "675", "largeHeight": "1200", "exportFilename": "_2MP8235", "title": "", "caption" : ""},
+                         {"id": "374787", "largeWidth": "675", "largeHeight": "1200", "exportFilename": "_2MP8261", "title": "", "caption" : ""},
+                         {"id": "374788", "largeWidth": "675", "largeHeight": "1200", "exportFilename": "_2MP8262", "title": "", "caption" : ""},
+                         {"id": "374809", "largeWidth": "675", "largeHeight": "1200", "exportFilename": "_2MP8295", "title": "", "caption" : ""},
+                         {"id": "374810", "largeWidth": "675", "largeHeight": "1200", "exportFilename": "_2MP8296", "title": "", "caption" : ""},
+                         {"id": "374811", "largeWidth": "675", "largeHeight": "1200", "exportFilename": "_2MP8299", "title": "", "caption" : ""},
+                         {"id": "374813", "largeWidth": "675", "largeHeight": "1200", "exportFilename": "_2MP8301", "title": "", "caption" : ""},
+                         {"id": "374814", "largeWidth": "1200", "largeHeight": "675", "exportFilename": "_2MP8302", "title": "", "caption" : ""},
+                         {"id": "374819", "largeWidth": "675", "largeHeight": "1200", "exportFilename": "_2MP8309", "title": "", "caption" : ""},
+                         {"id": "374820", "largeWidth": "675", "largeHeight": "1200", "exportFilename": "_2MP8310", "title": "", "caption" : ""},
+                         {"id": "374824", "largeWidth": "675", "largeHeight": "1200", "exportFilename": "_2MP8315", "title": "", "caption" : ""},
+                         {"id": "374829", "largeWidth": "675", "largeHeight": "1200", "exportFilename": "_2MP8322", "title": "", "caption" : ""},
+                         {"id": "374830", "largeWidth": "675", "largeHeight": "1200", "exportFilename": "_2MP8325", "title": "", "caption" : ""},
+                         {"id": "374831", "largeWidth": "675", "largeHeight": "1200", "exportFilename": "_2MP8326", "title": "", "caption" : ""},
+                         {"id": "374834", "largeWidth": "675", "largeHeight": "1200", "exportFilename": "_2MP8330", "title": "", "caption" : ""},
+                         {"id": "374838", "largeWidth": "675", "largeHeight": "1200", "exportFilename": "_2MP8334", "title": "", "caption" : ""},
+                         {"id": "374840", "largeWidth": "675", "largeHeight": "1200", "exportFilename": "_2MP8336", "title": "", "caption" : ""},
+                         {"id": "374858", "largeWidth": "675", "largeHeight": "1200", "exportFilename": "_2MP8354", "title": "", "caption" : ""},
+                         {"id": "374860", "largeWidth": "675", "largeHeight": "1200", "exportFilename": "_2MP8361", "title": "", "caption" : ""},
+                         {"id": "374877", "largeWidth": "675", "largeHeight": "1200", "exportFilename": "_2MP8387", "title": "", "caption" : ""},
+                         {"id": "374879", "largeWidth": "675", "largeHeight": "1200", "exportFilename": "_2MP8389", "title": "", "caption" : ""},
+                         {"id": "374892", "largeWidth": "675", "largeHeight": "1200", "exportFilename": "_2MP8431", "title": "", "caption" : ""},
+                         {"id": "374901", "largeWidth": "675", "largeHeight": "1200", "exportFilename": "_2MP8464", "title": "", "caption" : ""},
+                         {"id": "374909", "largeWidth": "675", "largeHeight": "1200", "exportFilename": "_2MP8485", "title": "", "caption" : ""},
+                         {"id": "374910", "largeWidth": "675", "largeHeight": "1200", "exportFilename": "_2MP8486", "title": "", "caption" : ""},
+                         {"id": "374943", "largeWidth": "675", "largeHeight": "1200", "exportFilename": "_2MP8537", "title": "", "caption" : ""},
+                         {"id": "374945", "largeWidth": "675", "largeHeight": "1200", "exportFilename": "_2MP8539", "title": "", "caption" : ""},
+                         {"id": "374983", "largeWidth": "1200", "largeHeight": "675", "exportFilename": "_2MP8595", "title": "", "caption" : ""},
+                         {"id": "375003", "largeWidth": "675", "largeHeight": "1200", "exportFilename": "_2MP8641", "title": "", "caption" : ""},
+                         {"id": "375051", "largeWidth": "1200", "largeHeight": "800", "exportFilename": "_2MP8745", "title": "", "caption" : ""},
+                         {"id": "488911", "largeWidth": "675", "largeHeight": "1200", "exportFilename": "_2MP8745_1", "title": "", "caption" : ""},
+                         {"id": "375057", "largeWidth": "1200", "largeHeight": "675", "exportFilename": "_2MP8751", "title": "", "caption" : ""},
+                         {"id": "375072", "largeWidth": "675", "largeHeight": "1200", "exportFilename": "_2MP8766", "title": "", "caption" : ""},
+                         {"id": "375096", "largeWidth": "675", "largeHeight": "1200", "exportFilename": "_2MP8791", "title": "", "caption" : ""},
+                         {"id": "375101", "largeWidth": "675", "largeHeight": "1200", "exportFilename": "_2MP8796", "title": "", "caption" : ""},
+                         {"id": "375104", "largeWidth": "1200", "largeHeight": "675", "exportFilename": "_2MP8799", "title": "", "caption" : ""},
+                         {"id": "375109", "largeWidth": "1200", "largeHeight": "675", "exportFilename": "_2MP8804", "title": "", "caption" : ""},
+                         {"id": "375112", "largeWidth": "1200", "largeHeight": "675", "exportFilename": "_2MP8807", "title": "", "caption" : ""},
+                         {"id": "375121", "largeWidth": "675", "largeHeight": "1200", "exportFilename": "_2MP8818", "title": "", "caption" : ""},
+                         {"id": "375175", "largeWidth": "675", "largeHeight": "1200", "exportFilename": "_2MP8873", "title": "", "caption" : ""},
+                         {"id": "375177", "largeWidth": "675", "largeHeight": "1200", "exportFilename": "_2MP8878", "title": "", "caption" : ""},
+                         {"id": "375178", "largeWidth": "675", "largeHeight": "1200", "exportFilename": "_2MP8879", "title": "", "caption" : ""},
+                         {"id": "375231", "largeWidth": "675", "largeHeight": "1200", "exportFilename": "_2MP8948", "title": "", "caption" : ""},
+                         {"id": "375285", "largeWidth": "675", "largeHeight": "1200", "exportFilename": "_2MP9028", "title": "", "caption" : ""},
+                         {"id": "375296", "largeWidth": "675", "largeHeight": "1200", "exportFilename": "_2MP9040", "title": "", "caption" : ""},
+                         {"id": "375299", "largeWidth": "675", "largeHeight": "1200", "exportFilename": "_2MP9051", "title": "", "caption" : ""},
+                         {"id": "375301", "largeWidth": "675", "largeHeight": "1200", "exportFilename": "_2MP9065", "title": "", "caption" : ""},
+                         {"id": "375302", "largeWidth": "675", "largeHeight": "1200", "exportFilename": "_2MP9066", "title": "", "caption" : ""},
+                         {"id": "375332", "largeWidth": "1200", "largeHeight": "675", "exportFilename": "_2MP9148", "title": "", "caption" : ""},
+                         {"id": "375349", "largeWidth": "675", "largeHeight": "1200", "exportFilename": "_2MP9180", "title": "", "caption" : ""},
+                         {"id": "375356", "largeWidth": "675", "largeHeight": "1200", "exportFilename": "_2MP9187", "title": "", "caption" : ""},
+                         {"id": "375368", "largeWidth": "1200", "largeHeight": "675", "exportFilename": "_2MP9199", "title": "", "caption" : ""},
+                         {"id": "375376", "largeWidth": "675", "largeHeight": "1200", "exportFilename": "_2MP9207", "title": "", "caption" : ""},
+                         {"id": "375377", "largeWidth": "675", "largeHeight": "1200", "exportFilename": "_2MP9208", "title": "", "caption" : ""},
+                         {"id": "375383", "largeWidth": "675", "largeHeight": "1200", "exportFilename": "_2MP9214", "title": "", "caption" : ""},
+                         {"id": "375385", "largeWidth": "675", "largeHeight": "1200", "exportFilename": "_2MP9216", "title": "", "caption" : ""},
+                         {"id": "375387", "largeWidth": "675", "largeHeight": "1200", "exportFilename": "_2MP9218", "title": "", "caption" : ""},
+                         {"id": "375389", "largeWidth": "1200", "largeHeight": "675", "exportFilename": "_2MP9220", "title": "", "caption" : ""},
+                         {"id": "375390", "largeWidth": "1200", "largeHeight": "675", "exportFilename": "_2MP9221", "title": "", "caption" : ""},
+                         {"id": "375394", "largeWidth": "1200", "largeHeight": "675", "exportFilename": "_2MP9225", "title": "", "caption" : ""},
+                         {"id": "375397", "largeWidth": "1200", "largeHeight": "675", "exportFilename": "_2MP9228", "title": "", "caption" : ""},
+                         {"id": "375413", "largeWidth": "1200", "largeHeight": "675", "exportFilename": "_2MP9255", "title": "", "caption" : ""},
+                         {"id": "375416", "largeWidth": "1200", "largeHeight": "675", "exportFilename": "_2MP9258", "title": "", "caption" : ""},
+                         {"id": "375426", "largeWidth": "1200", "largeHeight": "800", "exportFilename": "_2MP9268", "title": "", "caption" : ""},
+                         {"id": "375438", "largeWidth": "675", "largeHeight": "1200", "exportFilename": "_2MP9281", "title": "", "caption" : ""},
+                         {"id": "375441", "largeWidth": "675", "largeHeight": "1200", "exportFilename": "_2MP9285", "title": "", "caption" : ""},
+                         {"id": "375442", "largeWidth": "675", "largeHeight": "1200", "exportFilename": "_2MP9286", "title": "", "caption" : ""},
+                         {"id": "375449", "largeWidth": "675", "largeHeight": "1200", "exportFilename": "_2MP9295", "title": "", "caption" : ""},
+                         {"id": "375457", "largeWidth": "675", "largeHeight": "1200", "exportFilename": "_2MP9305", "title": "", "caption" : ""},
+                         {"id": "375461", "largeWidth": "675", "largeHeight": "1200", "exportFilename": "_2MP9311", "title": "", "caption" : ""},
+                         {"id": "375481", "largeWidth": "675", "largeHeight": "1200", "exportFilename": "_2MP9336", "title": "", "caption" : ""},
+                         {"id": "375488", "largeWidth": "1200", "largeHeight": "675", "exportFilename": "_2MP9345", "title": "", "caption" : ""},
+                         {"id": "375513", "largeWidth": "675", "largeHeight": "1200", "exportFilename": "_2MP9370", "title": "", "caption" : ""},
+                         {"id": "375518", "largeWidth": "675", "largeHeight": "1200", "exportFilename": "_2MP9379", "title": "", "caption" : ""},
+                         {"id": "375521", "largeWidth": "675", "largeHeight": "1200", "exportFilename": "_2MP9385", "title": "", "caption" : ""},
+                         {"id": "375523", "largeWidth": "675", "largeHeight": "1200", "exportFilename": "_2MP9387", "title": "", "caption" : ""},
+                         {"id": "375531", "largeWidth": "675", "largeHeight": "1200", "exportFilename": "_2MP9397", "title": "", "caption" : ""},
+                         {"id": "375537", "largeWidth": "675", "largeHeight": "1200", "exportFilename": "_2MP9404", "title": "", "caption" : ""},
+                         {"id": "375538", "largeWidth": "675", "largeHeight": "1200", "exportFilename": "_2MP9405", "title": "", "caption" : ""},
+                         {"id": "375543", "largeWidth": "675", "largeHeight": "1200", "exportFilename": "_2MP9414", "title": "", "caption" : ""},
+                         {"id": "375554", "largeWidth": "675", "largeHeight": "1200", "exportFilename": "_2MP9426", "title": "", "caption" : ""},
+                         {"id": "375605", "largeWidth": "1200", "largeHeight": "675", "exportFilename": "_2MP9488", "title": "", "caption" : ""},
+                         {"id": "375614", "largeWidth": "1200", "largeHeight": "675", "exportFilename": "_2MP9497", "title": "", "caption" : ""},
+                         {"id": "375618", "largeWidth": "675", "largeHeight": "1200", "exportFilename": "_2MP9517", "title": "", "caption" : ""},
+                         {"id": "375620", "largeWidth": "675", "largeHeight": "1200", "exportFilename": "_2MP9520", "title": "", "caption" : ""},
+                         {"id": "375623", "largeWidth": "1200", "largeHeight": "675", "exportFilename": "_2MP9523", "title": "", "caption" : ""},
+                         {"id": "375634", "largeWidth": "675", "largeHeight": "1200", "exportFilename": "_2MP9534", "title": "", "caption" : ""},
+                         {"id": "375638", "largeWidth": "1200", "largeHeight": "675", "exportFilename": "_2MP9538", "title": "", "caption" : ""},
+                         {"id": "375641", "largeWidth": "675", "largeHeight": "1200", "exportFilename": "_2MP9541", "title": "", "caption" : ""},
+                         {"id": "375645", "largeWidth": "675", "largeHeight": "1200", "exportFilename": "_2MP9545", "title": "", "caption" : ""},
+                         {"id": "375649", "largeWidth": "1200", "largeHeight": "675", "exportFilename": "_2MP9549", "title": "", "caption" : ""},
+                         {"id": "375651", "largeWidth": "1200", "largeHeight": "675", "exportFilename": "_2MP9551", "title": "", "caption" : ""},
+                         {"id": "375652", "largeWidth": "1200", "largeHeight": "675", "exportFilename": "_2MP9552", "title": "", "caption" : ""},
+                         {"id": "375661", "largeWidth": "1200", "largeHeight": "675", "exportFilename": "_2MP9563", "title": "", "caption" : ""},
+                         {"id": "375667", "largeWidth": "675", "largeHeight": "1200", "exportFilename": "_2MP9571", "title": "", "caption" : ""},
+                         {"id": "375670", "largeWidth": "675", "largeHeight": "1200", "exportFilename": "_2MP9575", "title": "", "caption" : ""},
+                         {"id": "375672", "largeWidth": "1200", "largeHeight": "675", "exportFilename": "_2MP9577", "title": "", "caption" : ""},
+                         {"id": "375676", "largeWidth": "1200", "largeHeight": "675", "exportFilename": "_2MP9581", "title": "", "caption" : ""},
+                         {"id": "375681", "largeWidth": "675", "largeHeight": "1200", "exportFilename": "_2MP9590", "title": "", "caption" : ""},
+                         {"id": "375686", "largeWidth": "675", "largeHeight": "1200", "exportFilename": "_2MP9596", "title": "", "caption" : ""},
+                         {"id": "375690", "largeWidth": "1200", "largeHeight": "675", "exportFilename": "_2MP9600", "title": "", "caption" : ""},
+                         {"id": "375695", "largeWidth": "1200", "largeHeight": "675", "exportFilename": "_2MP9605", "title": "", "caption" : ""},
+                         {"id": "375696", "largeWidth": "1200", "largeHeight": "675", "exportFilename": "_2MP9606", "title": "", "caption" : ""},
+                         {"id": "375700", "largeWidth": "675", "largeHeight": "1200", "exportFilename": "_2MP9610", "title": "", "caption" : ""},
+                         {"id": "375702", "largeWidth": "675", "largeHeight": "1200", "exportFilename": "_2MP9612", "title": "", "caption" : ""},
+                         {"id": "375705", "largeWidth": "1200", "largeHeight": "675", "exportFilename": "_2MP9617", "title": "", "caption" : ""},
+                         {"id": "375710", "largeWidth": "675", "largeHeight": "1200", "exportFilename": "_2MP9622", "title": "", "caption" : ""},
+                         {"id": "375715", "largeWidth": "675", "largeHeight": "1200", "exportFilename": "_2MP9631", "title": "", "caption" : ""},
+                         {"id": "375718", "largeWidth": "675", "largeHeight": "1200", "exportFilename": "_2MP9634", "title": "", "caption" : ""},
+                         {"id": "375719", "largeWidth": "675", "largeHeight": "1200", "exportFilename": "_2MP9635", "title": "", "caption" : ""},
+                         {"id": "375720", "largeWidth": "675", "largeHeight": "1200", "exportFilename": "_2MP9637", "title": "", "caption" : ""},
+                         {"id": "375721", "largeWidth": "675", "largeHeight": "1200", "exportFilename": "_2MP9638", "title": "", "caption" : ""},
+                         {"id": "375722", "largeWidth": "675", "largeHeight": "1200", "exportFilename": "_2MP9639", "title": "", "caption" : ""},
+                         {"id": "375726", "largeWidth": "1200", "largeHeight": "675", "exportFilename": "_2MP9644", "title": "", "caption" : ""},
+                         {"id": "375727", "largeWidth": "1200", "largeHeight": "675", "exportFilename": "_2MP9645", "title": "", "caption" : ""},
+                         {"id": "375740", "largeWidth": "1200", "largeHeight": "675", "exportFilename": "_2MP9661", "title": "", "caption" : ""},
+                         {"id": "375741", "largeWidth": "1200", "largeHeight": "675", "exportFilename": "_2MP9662", "title": "", "caption" : ""},
+                         {"id": "375743", "largeWidth": "675", "largeHeight": "1200", "exportFilename": "_2MP9675", "title": "", "caption" : ""},
+                         {"id": "375745", "largeWidth": "675", "largeHeight": "1200", "exportFilename": "_2MP9677", "title": "", "caption" : ""},
+                         {"id": "375747", "largeWidth": "1200", "largeHeight": "675", "exportFilename": "_2MP9680", "title": "", "caption" : ""},
+                         {"id": "375749", "largeWidth": "1200", "largeHeight": "675", "exportFilename": "_2MP9682", "title": "", "caption" : ""},
+                         {"id": "375764", "largeWidth": "800", "largeHeight": "1200", "exportFilename": "_2MP9700", "title": "", "caption" : ""},
+                         {"id": "375765", "largeWidth": "675", "largeHeight": "1200", "exportFilename": "_2MP9701", "title": "", "caption" : ""},
+                         {"id": "375768", "largeWidth": "675", "largeHeight": "1200", "exportFilename": "_2MP9706", "title": "", "caption" : ""},
+                         {"id": "375773", "largeWidth": "1200", "largeHeight": "675", "exportFilename": "_2MP9711", "title": "", "caption" : ""},
+                         {"id": "375775", "largeWidth": "1200", "largeHeight": "675", "exportFilename": "_2MP9715", "title": "", "caption" : ""},
+                         {"id": "375787", "largeWidth": "1200", "largeHeight": "675", "exportFilename": "_2MP9732", "title": "", "caption" : ""},
+                         {"id": "375788", "largeWidth": "1200", "largeHeight": "675", "exportFilename": "_2MP9737", "title": "", "caption" : ""},
+                         {"id": "375789", "largeWidth": "1200", "largeHeight": "675", "exportFilename": "_2MP9738", "title": "", "caption" : ""},
+                         {"id": "375795", "largeWidth": "675", "largeHeight": "1200", "exportFilename": "_2MP9744", "title": "", "caption" : ""},
+                         {"id": "375797", "largeWidth": "1200", "largeHeight": "675", "exportFilename": "_2MP9746", "title": "", "caption" : ""},
+                         {"id": "375799", "largeWidth": "1200", "largeHeight": "675", "exportFilename": "_2MP9748", "title": "", "caption" : ""},
+                         {"id": "375802", "largeWidth": "675", "largeHeight": "1200", "exportFilename": "_2MP9753", "title": "", "caption" : ""},
+                         {"id": "375808", "largeWidth": "675", "largeHeight": "1200", "exportFilename": "_2MP9759", "title": "", "caption" : ""},
+                                    ]        </script>
+        <script src="//ajax.googleapis.com/ajax/libs/jquery/1.10.2/jquery.min.js"></script>
+        <script>window.jQuery || document.write('<script src="assets/js/libs/jquery-1.10.2.min.js"><\/script>')</script>
+        <script src="assets/js/libs/jquery.velocity.min.js"></script>
+        <script src="assets/js/main.js"></script>
+
+        <!-- 2M Media: first-visit tutorial overlay (added) -->
+        <div id="mmgTutorialOverlay" class="mmg-overlay" role="dialog" aria-modal="true" aria-labelledby="mmgTutorialTitle" aria-describedby="mmgTutorialBody">
+            <div class="mmg-card">
+                <div class="mmg-card-icon">
+                    <svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path d="M12 3a1 1 0 011 1v9.59l3.3-3.3a1 1 0 111.4 1.42l-5 5a1 1 0 01-1.4 0l-5-5a1 1 0 111.4-1.42l3.3 3.3V4a1 1 0 011-1z"/><path d="M5 19a1 1 0 011-1h12a1 1 0 110 2H6a1 1 0 01-1-1z"/></svg>
+                </div>
+                <h2 id="mmgTutorialTitle"></h2>
+                <p id="mmgTutorialBody"></p>
+                <button id="mmgTutorialDismiss" type="button"></button>
+            </div>
+        </div>
+
+        <!-- 2M Media: download button, shown while a photo is open full-size (added) -->
+        <div id="mmgDownloadBtn" class="mmg-dl-btn" role="button" tabindex="0">
+            <svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path d="M12 3a1 1 0 011 1v9.59l3.3-3.3a1 1 0 111.4 1.42l-5 5a1 1 0 01-1.4 0l-5-5a1 1 0 111.4-1.42l3.3 3.3V4a1 1 0 011-1z"/><path d="M5 19a1 1 0 011-1h12a1 1 0 110 2H6a1 1 0 01-1-1z"/></svg>
+        </div>
+
+        <script>
+        (function () {
+            'use strict';
+
+            /* ---------- language detection: he / ru / en ---------- */
+            function detectLang() {
+                var raw = (navigator.languages && navigator.languages.length) ? navigator.languages : [navigator.language || navigator.userLanguage || 'en'];
+                for (var i = 0; i < raw.length; i++) {
+                    var code = String(raw[i]).toLowerCase();
+                    if (code.indexOf('he') === 0 || code.indexOf('iw') === 0) return 'he';
+                    if (code.indexOf('ru') === 0) return 'ru';
+                }
+                return 'en';
+            }
+
+            var LANG = detectLang();
+            var DIR = (LANG === 'he') ? 'rtl' : 'ltr';
+
+            var STRINGS = {
+                en: {
+                    title: 'Quick tip',
+                    body: 'Tap any photo to view it full size. To save it, tap the download icon that appears — or press and hold the photo (right-click on a computer) and choose “Save Image”.',
+                    cta: 'Got it',
+                    downloadLabel: 'Download'
+                },
+                ru: {
+                    title: 'Подсказка',
+                    body: 'Нажмите на любое фото, чтобы открыть его крупнее. Чтобы сохранить фото, нажмите на появившийся значок скачивания — либо нажмите и удерживайте фото (на компьютере — правая кнопка мыши) и выберите «Сохранить изображение».',
+                    cta: 'Понятно',
+                    downloadLabel: 'Скачать'
+                },
+                he: {
+                    title: 'טיפ מהיר',
+                    body: 'הקישו על כל תמונה כדי לצפות בה בגודל מלא. כדי לשמור אותה, הקישו על סמל ההורדה שיופיע — או בצעו לחיצה ארוכה על התמונה (במחשב: קליק ימני) ובחרו באפשרות שמירת תמונה.',
+                    cta: 'הבנתי',
+                    downloadLabel: 'הורדה'
+                }
+            };
+
+            var T = STRINGS[LANG];
+
+            /* ---------- first-visit tutorial ---------- */
+            var STORAGE_KEY = 'mmgTutorialSeen_v1';
+            var lastFocused = null;
+
+            function showTutorial() {
+                var overlay = document.getElementById('mmgTutorialOverlay');
+                if (!overlay) return;
+                var card = overlay.querySelector('.mmg-card');
+                card.setAttribute('dir', DIR);
+                document.getElementById('mmgTutorialTitle').textContent = T.title;
+                document.getElementById('mmgTutorialBody').textContent = T.body;
+                var btn = document.getElementById('mmgTutorialDismiss');
+                btn.textContent = T.cta;
+                lastFocused = document.activeElement;
+                overlay.classList.add('is-visible');
+                btn.focus();
+            }
+
+            function hideTutorial() {
+                var overlay = document.getElementById('mmgTutorialOverlay');
+                if (!overlay) return;
+                overlay.classList.remove('is-visible');
+                try { localStorage.setItem(STORAGE_KEY, '1'); } catch (e) {}
+                if (lastFocused && lastFocused.focus) lastFocused.focus();
+            }
+
+            function initTutorial() {
+                var seen = false;
+                try { seen = localStorage.getItem(STORAGE_KEY) === '1'; } catch (e) {}
+
+                var dismissBtn = document.getElementById('mmgTutorialDismiss');
+                if (dismissBtn) dismissBtn.addEventListener('click', hideTutorial);
+
+                var overlay = document.getElementById('mmgTutorialOverlay');
+                if (overlay) {
+                    overlay.addEventListener('click', function (e) {
+                        if (e.target === overlay) hideTutorial();
+                    });
+                }
+
+                document.addEventListener('keydown', function (e) {
+                    if (e.key === 'Escape' && overlay && overlay.classList.contains('is-visible')) {
+                        hideTutorial();
+                    }
+                });
+
+                if (!seen) {
+                    setTimeout(showTutorial, 500);
+                }
+            }
+
+            /* ---------- download button, shown in the full-size (loupe) view ---------- */
+            function findCurrentImageUrl() {
+                var container = document.querySelector('#loupeContainer .image-container');
+                if (!container) return null;
+                var img = container.querySelector('img');
+                if (img && (img.currentSrc || img.src)) return img.currentSrc || img.src;
+                var all = container.querySelectorAll('*');
+                for (var i = 0; i < all.length; i++) {
+                    var bg = window.getComputedStyle(all[i]).backgroundImage;
+                    if (bg && bg !== 'none') {
+                        var match = bg.match(/url\(["']?(.*?)["']?\)/);
+                        if (match && match[1]) return match[1];
+                    }
+                }
+                return null;
+            }
+
+            function findExportFilename(url) {
+                if (!window.LR || !Array.isArray(window.LR.images)) return null;
+                var idMatch = url.match(/(\d{5,7})/);
+                if (!idMatch) return null;
+                var id = idMatch[1];
+                for (var i = 0; i < window.LR.images.length; i++) {
+                    if (window.LR.images[i].id === id) return window.LR.images[i].exportFilename;
+                }
+                return null;
+            }
+
+            function filenameFromUrl(url) {
+                var exportName = findExportFilename(url);
+                if (exportName) {
+                    return /\.[a-z0-9]{2,5}$/i.test(exportName) ? exportName : (exportName + '.jpg');
+                }
+                try {
+                    var clean = url.split('?')[0].split('#')[0];
+                    var parts = clean.split('/');
+                    var name = parts[parts.length - 1] || 'photo.jpg';
+                    if (!/\.[a-z0-9]{2,5}$/i.test(name)) name += '.jpg';
+                    return name;
+                } catch (e) {
+                    return 'photo.jpg';
+                }
+            }
+
+            function triggerDownload(url, filename) {
+                var btn = document.getElementById('mmgDownloadBtn');
+                if (btn) btn.classList.add('is-loading');
+                fetch(url, { mode: 'cors' })
+                    .then(function (res) {
+                        if (!res.ok) throw new Error('bad response');
+                        return res.blob();
+                    })
+                    .then(function (blob) {
+                        var blobUrl = URL.createObjectURL(blob);
+                        var a = document.createElement('a');
+                        a.href = blobUrl;
+                        a.download = filename;
+                        document.body.appendChild(a);
+                        a.click();
+                        document.body.removeChild(a);
+                        setTimeout(function () { URL.revokeObjectURL(blobUrl); }, 4000);
+                    })
+                    .catch(function () {
+                        /* Cross-origin or network block: open the photo in a new tab so the
+                           person can still save it with press-and-hold / right-click, per the tutorial. */
+                        window.open(url, '_blank');
+                    })
+                    .finally(function () {
+                        if (btn) btn.classList.remove('is-loading');
+                    });
+            }
+
+            function initDownloadButton() {
+                var btn = document.getElementById('mmgDownloadBtn');
+                var loupe = document.getElementById('loupeContainer');
+                var imageContainer = loupe ? loupe.querySelector('.image-container') : null;
+                if (!btn || !loupe || !imageContainer) return;
+
+                btn.setAttribute('title', T.downloadLabel);
+                btn.setAttribute('aria-label', T.downloadLabel);
+
+                function handleActivate(e) {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    var url = findCurrentImageUrl();
+                    if (!url) return;
+                    triggerDownload(url, filenameFromUrl(url));
+                }
+
+                btn.addEventListener('click', handleActivate);
+                btn.addEventListener('keydown', function (e) {
+                    if (e.key === 'Enter' || e.key === ' ') handleActivate(e);
+                });
+
+                function isLoupeVisible() {
+                    var cs = window.getComputedStyle(loupe);
+                    if (cs.display === 'none') return false;
+                    if (cs.visibility === 'hidden') return false;
+                    if (parseFloat(cs.opacity) === 0) return false;
+                    return true;
+                }
+
+                function refreshVisibility() {
+                    var hasImage = !!findCurrentImageUrl();
+                    btn.classList.toggle('is-visible', hasImage && isLoupeVisible());
+                }
+
+                var imgObserver = new MutationObserver(refreshVisibility);
+                imgObserver.observe(imageContainer, { childList: true, subtree: true, attributes: true });
+
+                var loupeObserver = new MutationObserver(refreshVisibility);
+                loupeObserver.observe(loupe, { attributes: true, attributeFilter: ['class', 'style'] });
+
+                var bodyObserver = new MutationObserver(refreshVisibility);
+                bodyObserver.observe(document.body, { attributes: true, attributeFilter: ['class'] });
+
+                /* Catch-all: main.js's exact open/close mechanism isn't known here,
+                   so re-check shortly after any click or key press too. */
+                document.addEventListener('click', function () { setTimeout(refreshVisibility, 350); }, true);
+                document.addEventListener('keyup', function () { setTimeout(refreshVisibility, 350); }, true);
+
+                refreshVisibility();
+            }
+
+            /* ---------- init ---------- */
+            function init() {
+                initTutorial();
+                initDownloadButton();
+            }
+
+            if (document.readyState === 'loading') {
+                document.addEventListener('DOMContentLoaded', init);
+            } else {
+                init();
+            }
+        })();
+        </script>
+    </body>
+</html>
