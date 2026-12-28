@@ -145,7 +145,12 @@ test('checkPlan finds each problem', () => {
   assert.ok(codes(plan(rows({ zone: 'nope' }))).includes('zone_missing'));
   assert.ok(codes({ ...plan(rows({ zone: stand.key })), zones: [stand] }).includes('zone_kind'));
   const two = plan(rows(), rows({ id: 'rows0002', y: 700 }));
-  assert.deepEqual(checkPlan(two), [{ code: 'row_dup', item: 'rows0002', zone: zone.key }]);
+  assert.deepEqual(checkPlan(two), [{ code: 'row_dup', item: 'rows0002', zone: zone.key, row: '1', seat: '1' }]);
+  // One row in two parts, 1-3 and 4-6, is fine; one shared seat number is not; a seat taken out does not count.
+  const half = (more) => plan(rows({ rows: [{ label: '8', seats: 3 }] }), rows({ id: 'rows0002', y: 700, rows: [{ label: '8', seats: 3 }], ...more }));
+  assert.deepEqual(checkPlan(half({ seatStart: 4 })), []);
+  assert.deepEqual(checkPlan(half({ seatStart: 3 })), [{ code: 'row_dup', item: 'rows0002', zone: zone.key, row: '8', seat: '3' }]);
+  assert.deepEqual(checkPlan(half({ seatStart: 3, off: ['rows0002:0:0'] })), []);
   const other = { ...zone, key: 'zone0003' };
   assert.deepEqual(checkPlan({ ...plan(rows(), rows({ id: 'rows0002', y: 700, zone: other.key })), zones: [zone, other] }), []);
   assert.deepEqual(codes(plan(table(), table({ id: 'tabl0002', x: 600 }))), ['table_dup']);

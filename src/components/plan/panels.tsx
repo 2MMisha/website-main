@@ -259,7 +259,7 @@ function problemText(plan: Plan, p: Problem): string {
     case 'zone_empty': return `Зона ${zone}: на схеме для неё ничего нет.`;
     case 'zone_missing': return `${who}: не выбрана зона.`;
     case 'zone_kind': return `${who}: зона ${zone} другого типа (места / вход).`;
-    case 'row_dup': return `${who}: в зоне ${zone} уже есть ряд с таким названием. Покупатель увидит два одинаковых места.`;
+    case 'row_dup': return `${who}: в зоне ${zone} уже есть ряд ${p.row}, место ${p.seat}. Измените номер ряда или «Первое место №».`;
     case 'table_dup': return `${who}: в зоне ${zone} уже есть стол с таким номером.`;
     case 'overlap': return `${who}: места накладываются друг на друга.`;
     case 'capacity': return `${who}: не указан лимит людей.`;

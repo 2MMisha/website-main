@@ -13,7 +13,7 @@ const MAX_HALF_ANGLE = (75 * Math.PI) / 180; // front row at curve 100
 
 export interface Pt { x: number; y: number }
 export interface Box { x: number; y: number; w: number; h: number }
-export interface Problem { code: ProblemCode; item?: string; zone?: string }
+export interface Problem { code: ProblemCode; item?: string; zone?: string; row?: string; seat?: string } // row and seat: only for row_dup
 export type ProblemCode = 'empty' | 'zone_empty' | 'zone_missing' | 'zone_kind' | 'row_dup' | 'table_dup' | 'overlap' | 'capacity';
 
 export function emptyPlan(): Plan {
@@ -222,14 +222,21 @@ export function checkPlan(plan: Plan): Problem[] {
       places += Math.max(0, it.capacity || 0);
       continue;
     }
-    const names = it.type === 'rows' ? it.rows.filter((r) => r.seats > 0).map((r) => r.label) : [it.label];
-    let dup = false;
-    for (const name of names) {
-      const k = JSON.stringify([it.type, it.zone, name.trim().toLowerCase()]);
-      if (labels.has(k)) dup = true;
+    if (it.type === 'table') {
+      const k = JSON.stringify([it.zone, it.label.trim().toLowerCase()]);
+      if (labels.has(k)) out.push({ code: 'table_dup', item: it.id, zone: it.zone });
+      labels.add(k);
+      continue;
+    }
+    // A row may stand in several parts (1-12, then 13-24): only the same row and seat twice is a mistake.
+    let twin: PlanSeat | undefined;
+    for (const s of itemSeats(it)) {
+      if (s.off) continue;
+      const k = JSON.stringify([it.zone, s.row.trim().toLowerCase(), s.seat]);
+      if (labels.has(k)) twin ??= s;
       labels.add(k);
     }
-    if (dup) out.push({ code: it.type === 'rows' ? 'row_dup' : 'table_dup', item: it.id, zone: it.zone });
+    if (twin) out.push({ code: 'row_dup', item: it.id, zone: it.zone, row: twin.row, seat: twin.seat });
   }
   for (const z of plan.zones) if (!used.has(z.key)) out.push({ code: 'zone_empty', zone: z.key });
 
