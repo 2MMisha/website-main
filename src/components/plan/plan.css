@@ -1,0 +1,80 @@
+/* Hall plan: viewer and editor. Tokens come from public/assets/css/style.css. */
+.pl-view{ display:flex; flex-direction:column; width:100%; background:var(--black-soft); border:1px solid var(--line); }
+.pl-frame{ position:relative; width:100%; min-height:280px; max-height:70vh; }
+.pl-view[data-fixed] .pl-frame{ flex:1; aspect-ratio:auto !important; min-height:0; max-height:none; }
+.pl-svg{ position:absolute; inset:0; width:100%; height:100%; display:block; user-select:none; -webkit-user-select:none; -webkit-tap-highlight-color:transparent; overflow:hidden; }
+.pl-svg.pl-zoomed{ cursor:grab; }
+.pl-text{ text-anchor:middle; dominant-baseline:central; font-family:var(--font-display); font-weight:800; pointer-events:none; unicode-bidi:plaintext; }
+.pl-note{ font-family:var(--font-mono); font-weight:500; }
+.pl-rowlabels .pl-text{ fill:var(--bone-dim); font-family:var(--font-mono); }
+.pl-table{ fill:#262626; stroke-width:3; }
+.pl-decor{ fill:#262626; stroke:#4a4a4a; stroke-width:2; }
+.pl-stage{ fill:var(--bone-dim); stroke:none; }
+.pl-wall{ fill:#6b6963; stroke:none; }
+.pl-entrance{ fill:none; stroke:var(--bone-dim); stroke-dasharray:8 6; }
+.pl-zone{ cursor:pointer; outline:none; }
+.pl-zone .pl-area{ stroke:transparent; stroke-width:8; }
+.pl-zone-picked .pl-area{ stroke:var(--yellow); }
+.pl-zone:focus-visible .pl-area{ stroke:var(--yellow); stroke-dasharray:14 8; }
+.pl-seat{ cursor:pointer; outline:none; }
+.pl-seat[data-state="busy"]{ cursor:default; }
+.pl-ring{ fill:none; stroke:none; }
+.pl-seat:focus-visible .pl-ring{ stroke:var(--yellow); stroke-width:4; }
+.pl-busy{ fill:none; stroke:#6b6963; stroke-width:2; }
+.pl-off{ fill:none; stroke:#8a877f; stroke-width:2; stroke-dasharray:4 3; }
+.pl-picked{ fill:var(--yellow); stroke:var(--black); stroke-width:2; }
+.pl-check{ fill:none; stroke:var(--black); stroke-width:3.5; }
+.pl-num{ display:none; }
+.pl-numbers .pl-num{ display:inline; }
+
+.pl-zoom{ display:flex; justify-content:flex-end; gap:4px; padding:4px; border-block-start:1px solid var(--line); }
+.pl-zoom button{ -webkit-tap-highlight-color:transparent; width:44px; height:44px; display:grid; place-items:center; background:var(--black); color:var(--bone); border:1px solid var(--bone-dim); font-size:1.4rem; line-height:1; padding:0; }
+.pl-zoom button:hover{ background:var(--yellow); color:var(--black); border-color:var(--yellow); }
+
+/* ---------- Editor ---------- */
+.pl-editor{ display:flex; flex-direction:column; gap:8px; outline:none; font-size:.9rem; }
+.pl-bar{ display:flex; flex-wrap:wrap; gap:4px; align-items:center; }
+.pl-bar .pl-sep{ width:1px; align-self:stretch; background:var(--line); margin-inline:4px; }
+.pl-editor button, .pl-editor select, .pl-editor input{ font:inherit; font-family:var(--font-mono); font-size:.8rem; border-radius:0; }
+.pl-editor button{ min-height:38px; padding:0 .7rem; background:var(--black-soft); color:var(--bone); border:1px solid var(--line); }
+.pl-editor button:hover:not(:disabled){ border-color:var(--yellow); }
+.pl-editor button:disabled{ opacity:.4; cursor:default; }
+.pl-editor button[aria-pressed="true"]{ background:var(--yellow); color:var(--black); border-color:var(--yellow); }
+.pl-editor input, .pl-editor select{ min-height:36px; width:100%; min-width:0; padding:.3rem .5rem; background:var(--black); color:var(--bone); border:1px solid var(--line); }
+.pl-editor input[type="color"]{ padding:2px; width:44px; flex:none; }
+.pl-editor input[type="range"]{ padding:0; border:0; accent-color:var(--yellow); }
+.pl-main{ display:grid; grid-template-columns:minmax(0,1fr) 320px; gap:8px; align-items:start; }
+.pl-canvas{ position:sticky; top:8px; height:min(76vh,820px); min-height:420px; background:#101010; border:1px solid var(--line); }
+.pl-canvas .pl-svg{ touch-action:none; }
+.pl-canvas .pl-seat{ cursor:move; }
+.pl-item{ cursor:move; }
+.pl-mode-seats .pl-seat{ cursor:pointer; }
+.pl-mode-pan .pl-svg, .pl-mode-pan .pl-item, .pl-mode-pan .pl-seat{ cursor:grab; }
+.pl-sheet{ fill:#171717; stroke:#3a3a3a; vector-effect:non-scaling-stroke; }
+.pl-gridline{ fill:none; stroke:#2a2a2a; vector-effect:non-scaling-stroke; }
+.pl-selbox{ fill:none; stroke:var(--yellow); stroke-width:1.5; vector-effect:non-scaling-stroke; pointer-events:none; }
+.pl-band{ fill:rgba(255,229,0,.1); stroke:var(--yellow); stroke-dasharray:4 3; vector-effect:non-scaling-stroke; }
+.pl-guide{ stroke:#35c9c9; stroke-width:1; vector-effect:non-scaling-stroke; pointer-events:none; }
+.pl-handle{ fill:var(--black); stroke:var(--yellow); stroke-width:2; vector-effect:non-scaling-stroke; pointer-events:none; }
+.pl-grab{ fill:transparent; }
+.pl-side{ display:flex; flex-direction:column; gap:8px; max-height:min(76vh,820px); overflow:auto; }
+.pl-box{ border:1px solid var(--line); background:var(--black-soft); padding:.7rem; display:flex; flex-direction:column; gap:.5rem; }
+.pl-box h4{ margin:0; font-family:var(--font-mono); font-size:.72rem; letter-spacing:.1em; text-transform:uppercase; color:var(--yellow); }
+.pl-grid2{ display:grid; grid-template-columns:1fr 1fr; gap:.5rem; }
+.pl-grid3{ display:grid; grid-template-columns:repeat(3,1fr); gap:.3rem; }
+.pl-f{ display:flex; flex-direction:column; gap:.2rem; min-width:0; font-family:var(--font-mono); font-size:.68rem; color:var(--bone-dim); text-transform:uppercase; }
+.pl-line{ display:flex; gap:.4rem; align-items:center; }
+.pl-line > span{ flex:none; font-family:var(--font-mono); font-size:.72rem; color:var(--bone-dim); }
+.pl-rowlist{ max-height:220px; overflow:auto; display:flex; flex-direction:column; gap:4px; }
+.pl-zonecard{ border-block-start:1px solid var(--line); padding-block-start:.5rem; display:flex; flex-direction:column; gap:.3rem; }
+.pl-problems button{ text-align:start; height:auto; padding:.45rem .6rem; border-inline-start:3px solid #ff6b5e; }
+.pl-hint{ margin:0; font-family:var(--font-mono); font-size:.7rem; color:var(--bone-dim); }
+@media (max-width:900px){
+  .pl-main{ grid-template-columns:minmax(0,1fr); }
+  .pl-canvas{ position:relative; top:0; height:clamp(300px, 85vw, 62vh); min-height:0; }
+  .pl-bar{ flex-wrap:nowrap; overflow-x:auto; padding-block-end:4px; }
+  .pl-bar > *{ flex:none; }
+  .pl-side{ max-height:none; overflow:visible; }
+  .pl-editor button{ min-height:44px; min-width:44px; }
+  .pl-editor input, .pl-editor select{ min-height:44px; font-size:16px; }
+}
