@@ -131,6 +131,7 @@ export interface NewOrder {
   items: { type: string; qty: number }[]; // entry tickets
   seats: string[]; // seat keys
   expect: number; // the total the page showed
+  request?: string; // uuid; the same one sent again returns the same order
 }
 export type OrderError =
   | 'name' | 'phone' | 'email' | 'doc' // a wrong field

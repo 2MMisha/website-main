@@ -1,0 +1,31 @@
+---
+import Base from '../../../../layouts/Base.astro';
+import EventView from '../../../../components/events/EventView';
+import { buildCards, buildEvent } from '../../../../components/events/build';
+import { eventJsonLd, eventDescription } from '../../../../components/events/meta';
+import { LANGS, SITE, type Lang } from '../../../../lib/config';
+import { tr } from '../../../../lib/format';
+
+export async function getStaticPaths() {
+  const cards = await buildCards();
+  return Promise.all(
+    cards.flatMap((card) =>
+      LANGS.map(async (lang) => ({ params: { lang, slug: card.slug }, props: { lang, event: await buildEvent(card.slug) } })),
+    ),
+  );
+}
+const { lang, event } = Astro.props as { lang: Lang; event: Awaited<ReturnType<typeof buildEvent>> };
+const path = `events/${event.slug}/`;
+---
+<Base
+  lang={lang}
+  path={path}
+  current="events"
+  title={`${tr(event.title, lang)} | 2M Media`}
+  description={eventDescription(event, lang)}
+  image={event.poster ?? undefined}
+  jsonLd={eventJsonLd(event, lang, `${SITE}/${lang}/${path}`)}
+  marquee={false}
+>
+  <EventView client:load lang={lang} initial={event} builtAt={Date.now()} />
+</Base>

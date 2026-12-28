@@ -195,6 +195,8 @@ p.lede{ font-size:clamp(1.05rem,2vw,1.4rem); color:var(--bone); max-width:42ch; 
   margin-block: .4em .3em;
   max-width:16ch;
 }
+/* The longest Russian word has to fit on a phone. */
+@media (max-width:480px){ .hero h1:lang(ru){ font-size:10vw; } }
 .hero h1 .outline{
   -webkit-text-stroke: 1.5px var(--bone);
   color:transparent;

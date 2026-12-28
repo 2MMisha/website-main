@@ -1,0 +1,14 @@
+---
+// The three nearest events for the home page. Nothing at all when there are none.
+import type { Lang } from '../../lib/config';
+import { buildCards } from './build';
+import { isOver } from './data';
+import UpcomingList from './UpcomingList';
+
+interface Props { lang: Lang }
+const { lang } = Astro.props;
+const builtAt = Date.now();
+// Cancelled ones are dropped by the list; keep a few spare for events that pass later.
+const initial = (await buildCards()).filter((c) => !isOver(c, builtAt)).slice(0, 8);
+---
+<UpcomingList client:load lang={lang} initial={initial} builtAt={builtAt} />
