@@ -213,6 +213,7 @@ language sql stable security definer set search_path = '' as $$
     'type_name', p_ticket.type_name,
     'color', (select y.color from public.ticket_types y where y.id = p_ticket.type_id),
     'place', p_ticket.place, 'row', p_ticket.row_label, 'seat', p_ticket.seat_label,
+    'seat_key', (select s.key from public.event_seats s where s.id = p_ticket.seat_id),
     'price', p_ticket.price, 'amount', p_ticket.amount, 'paid', p_ticket.paid_at is not null,
     'entered_at', p_ticket.entered_at, 'status', p_ticket.status)
 $$;

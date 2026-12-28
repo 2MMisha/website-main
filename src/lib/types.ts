@@ -151,6 +151,7 @@ export interface TicketView {
   place: 'row' | 'table' | null;
   row: string | null;
   seat: string | null;
+  seat_key?: string | null; // the seat in the event's plan
   price: number;
   amount: number; // after the discount
   paid: boolean;

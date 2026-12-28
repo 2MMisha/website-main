@@ -1,0 +1,20 @@
+---
+import App from '../../components/admin/App.tsx';
+import '../../components/admin/admin.css';
+---
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="robots" content="noindex, nofollow" />
+    <meta name="referrer" content="no-referrer" />
+    <meta name="theme-color" content="#0a0a0a" />
+    <title>2M Media: управление</title>
+    <link rel="stylesheet" href="/assets/css/style.css" />
+  </head>
+  <body class="ad-body">
+    <App client:only="preact" />
+    <noscript><p class="ad-center">Для панели управления нужен JavaScript.</p></noscript>
+  </body>
+</html>
