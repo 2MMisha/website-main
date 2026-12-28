@@ -114,6 +114,17 @@ test('anon reads no table and runs only the visitor functions', async () => {
   await rejects(call('admin', 'order_for_mail', ['x']), /permission denied/);
 });
 
+test('the edge function may run everything it calls', async () => {
+  const src = ['index', 'mail', 'staff'].map((f) => readFileSync(new URL(`../supabase/functions/app/${f}.ts`, import.meta.url), 'utf8')).join('');
+  const used = [...new Set([...src.matchAll(/rpc(?:<.*>)?\('(\w+)'/g)].map((m) => m[1]))];
+  assert.ok(used.length > 10 && used.includes('order_by_token'), used.join());
+  for (const f of used) {
+    const r = await one(`select bool_and(has_function_privilege('service_role', p.oid, 'execute')) ok from pg_proc p where p.pronamespace = 'public'::regnamespace and p.proname = $1`, [f]);
+    assert.equal(r.ok, true, f);
+  }
+  assert.equal((await one(`select has_table_privilege('service_role', 'public.staff', 'select') ok`)).ok, true);
+});
+
 test('each role is refused what it may not do', async () => {
   const id = uid(99);
   const adminOnly = [['admin_events', []], ['admin_event', [id]], ['save_event', [eventInput()]], ['delete_event', [id]],

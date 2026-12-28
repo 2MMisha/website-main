@@ -1318,7 +1318,7 @@ begin
     execute format('revoke all on function %s from public, anon, authenticated', f.sig);
     if f.schema = 'private' then continue; end if;
     if f.name = any (visitors) then
-      execute format('grant execute on function %s to anon, authenticated', f.sig);
+      execute format('grant execute on function %s to anon, authenticated, service_role', f.sig);
     elsif f.name = any (staff) then
       execute format('grant execute on function %s to authenticated', f.sig);
     else

@@ -30,7 +30,7 @@ function html(l: Letter): string {
     `<tr><td style="background:#f3f1ea;padding:22px;text-align:${start}">` +
     `<h1 style="margin:0 0 10px;font-size:22px">${esc(l.title)}</h1><p style="margin:0 0 14px;font-size:15px;line-height:1.5">${esc(l.intro)}</p>` +
     `<table role="presentation" width="100%" cellpadding="0" cellspacing="0">${rows}</table>` +
-    (l.note ? `<p style="border:2px solid #000;padding:12px;font-size:14px;line-height:1.5;white-space:pre-line">${esc(l.note)}</p>` : '') +
+    (l.note ? `<p style="border:2px solid #000;padding:12px;font-size:14px;line-height:1.5;white-space:pre-line">${esc(l.note).replace(/\+?\d[\d-]{7,}\d/g, '<bdi dir="ltr" style="white-space:nowrap">$&</bdi>')}</p>` : '') +
     links + `</td></tr></table></body></html>`;
 }
 const plain = (l: Letter) =>

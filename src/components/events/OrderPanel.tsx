@@ -1,4 +1,5 @@
 // Ordering: choose places, give the details, done. The order is shown as a ticket stub.
+import { PhoneText } from './PhoneText';
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { checkPromo, createOrder } from '../../lib/api';
 import type { Lang } from '../../lib/config';
@@ -475,7 +476,7 @@ export default function OrderPanel({ lang, event, open, onClose, reload }: Props
                       {total > 0 && (
                         <div class="ev-pay">
                           <h3>{t.payTitle}</h3>
-                          <p dir="auto">{tr(event.pay_note, lang) || t.payDefault}</p>
+                          <p dir="auto"><PhoneText text={tr(event.pay_note, lang) || t.payDefault} /></p>
                         </div>
                       )}
                     </>

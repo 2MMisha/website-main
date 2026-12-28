@@ -9,9 +9,10 @@ create function auth.uid() returns uuid language sql stable as $$
   select (nullif(current_setting('request.jwt.claims', true), '')::jsonb ->> 'sub')::uuid
 $$;
 grant usage on schema public, auth to anon, authenticated, service_role;
--- Supabase hands new tables and functions to these roles; the migrations must take them back.
-alter default privileges in schema public grant execute on functions to anon, authenticated, service_role;
-alter default privileges in schema public grant all on tables to anon, authenticated, service_role;
+-- Older projects hand new tables and functions to anon and authenticated: the migrations must take them back.
+-- New projects hand nothing to anyone, service_role included: the migrations must grant what is needed.
+alter default privileges in schema public grant execute on functions to anon, authenticated;
+alter default privileges in schema public grant all on tables to anon, authenticated;
 
 create schema storage;
 create table storage.buckets (id text primary key, name text, public boolean, file_size_limit bigint, allowed_mime_types text[]);

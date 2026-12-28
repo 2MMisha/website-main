@@ -6,6 +6,7 @@ import { WHATSAPP, type Lang } from '../../lib/config';
 import { dateLong, dateTime, money, normPhone, seatText, timeRange, tr, validPhone, waLink } from '../../lib/format';
 import type { FoundOrder, OrderView, TicketView } from '../../lib/types';
 import { eventsText } from '../../i18n/events';
+import { PhoneText } from './PhoneText';
 import './events.css';
 
 function Qr({ code, label }: { code: string; label: string }) {
@@ -138,7 +139,7 @@ function Order({ lang, token }: { lang: Lang; token: string }) {
         {active && event.status !== 'cancelled' && order.due > 0 && (
           <div class="ev-due">
             <b>{t.toPay(money(order.due))}</b>
-            <p dir="auto">{tr(event.pay_note, lang) || t.payDefault}</p>
+            <p dir="auto"><PhoneText text={tr(event.pay_note, lang) || t.payDefault} /></p>
             <a class="ev-link" href={waLink(WHATSAPP, `${title}, ${order.code}`)} target="_blank" rel="noopener">{t.writeUs}</a>
           </div>
         )}

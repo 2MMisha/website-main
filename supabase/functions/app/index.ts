@@ -64,7 +64,7 @@ async function jobs(): Promise<void> {
   await mailJobs().catch((e) => log('mail', e));
 }
 
-export async function handle(req: Request): Promise<Response> {
+async function handle(req: Request): Promise<Response> {
   const url = new URL(req.url);
   const route = url.pathname.replace(/\/+$/, '').split('/').pop();
   const json = (body: unknown, status = 200) => Response.json(body, { status, headers: { ...cors(req), 'Cache-Control': 'no-store' } });
