@@ -1,0 +1,41 @@
+---
+import Logo from './Logo.astro';
+import LangSwitch from './LangSwitch.astro';
+import { products } from './products';
+import { texts, type Lang } from '../../i18n';
+
+interface Props { lang: Lang; path: string; current?: 'home' | 'about' | 'contact' | 'events' }
+const { lang, path, current } = Astro.props;
+const t = texts(lang);
+const here = (page: string) => (current === page ? 'page' : undefined);
+const productLinks = products(lang);
+---
+<header class="site-header">
+  <div class="wrap">
+    <a class="logo" href={`/${lang}/`}><Logo /></a>
+    <nav class="nav">
+      <div class="nav-links">
+        <a class="navlink" href={`/${lang}/`} aria-current={here('home')}>{t.home}</a>
+        <a class="navlink" href={`/${lang}/about.html`} aria-current={here('about')}>{t.about}</a>
+        <div class="dropdown">
+          <a class="navlink" href="#" aria-haspopup="true">{t.productsMenu}</a>
+          <div class="dropdown-panel">
+            {productLinks.map((p) => <a href={p.href}>{p.name}</a>)}
+          </div>
+        </div>
+        <a class="navlink" href={`/${lang}/events/`} aria-current={here('events')}>{t.events}</a>
+        <a class="navlink" href={`/${lang}/contact.html`} aria-current={here('contact')}>{t.contact}</a>
+      </div>
+      <LangSwitch lang={lang} path={path} class="hidden-mobile" />
+      <button class="burger" aria-label="Menu" aria-expanded="false">☰</button>
+    </nav>
+  </div>
+  <div class="mobile-panel">
+    <a class="navlink" href={`/${lang}/`} aria-current={here('home')}>{t.home}</a>
+    <a class="navlink" href={`/${lang}/about.html`} aria-current={here('about')}>{t.about}</a>
+    {productLinks.map((p) => <a href={p.href}>{p.name}</a>)}
+    <a class="navlink" href={`/${lang}/events/`} aria-current={here('events')}>{t.events}</a>
+    <a class="navlink" href={`/${lang}/contact.html`} aria-current={here('contact')}>{t.contact}</a>
+    <LangSwitch lang={lang} path={path} style="padding:1rem var(--pad);" />
+  </div>
+</header>

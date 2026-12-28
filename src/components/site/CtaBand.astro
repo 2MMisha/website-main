@@ -1,0 +1,14 @@
+---
+import { texts, type Lang } from '../../i18n';
+interface Props { lang: Lang }
+const { lang } = Astro.props;
+const t = texts(lang);
+---
+<section class="cta-band">
+  <div class="wrap">
+    <span class="eyebrow">{t.ctaEyebrow}</span>
+    <h2>{t.ctaTitle}</h2>
+    <p class="lede" style="margin-inline:auto;">{t.ctaText}</p>
+    <a class="btn big" href={`/${lang}/contact.html`}>{t.ctaButton}</a>
+  </div>
+</section>

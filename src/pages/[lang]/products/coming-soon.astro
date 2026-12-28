@@ -1,0 +1,8 @@
+---
+import ProductPage from '../../../components/site/ProductPage.astro';
+import { langPaths, texts, type Lang } from '../../../i18n';
+export const getStaticPaths = langPaths;
+const { lang } = Astro.props as { lang: Lang };
+const t = texts(lang);
+---
+<ProductPage lang={lang} slug="coming-soon" name={t.comingSoon} title={t.soonPageTitle} tag={t.soonTag} text={t.soonText} />

@@ -150,6 +150,7 @@ p.lede{ font-size:clamp(1.05rem,2vw,1.4rem); color:var(--bone); max-width:42ch; 
 .lang-switch a[aria-current="true"]{ background:var(--yellow); color:var(--black); border-color:var(--yellow); }
 .lang-switch a:hover{ border-color:var(--yellow); }
 
+.nav-links{ display:flex; align-items:center; gap:clamp(1.2rem,3vw,2.4rem); }
 .burger{ display:none; background:none; border:0; color:var(--bone); font-size:1.6rem; }
 @media (max-width: 900px){
   .nav-links{ display:none; }

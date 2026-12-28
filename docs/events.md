@@ -1,6 +1,6 @@
 # 2mmedia.co events, tickets and admin
 
-Static Astro site on GitHub Pages + Supabase project `2mmedia-events` (free plan).
+Static Astro site on GitHub Pages + Supabase project `nzcrrizkbvyettkvzxfv` (free plan).
 The browser talks to Supabase directly; every right is enforced in the database
 (`supabase/migrations`), never only in a page. This repo is **public**: no secrets, no
 customer data, no PINs in it, ever.

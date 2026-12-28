@@ -1,0 +1,45 @@
+---
+import Base from '../../layouts/Base.astro';
+import { langPaths, texts, type Lang } from '../../i18n';
+import { WHATSAPP } from '../../lib/config';
+export const getStaticPaths = langPaths;
+const { lang } = Astro.props as { lang: Lang };
+const t = texts(lang);
+---
+<Base lang={lang} path="contact.html" current="contact" title={t.contactPageTitle} description={t.siteDescription}>
+  <section class="hero" style="padding-block-end:0;">
+    <div class="wrap">
+      <span class="eyebrow">{t.contact}</span>
+      <h1>{t.contactTitle}</h1>
+      <p class="lede">{t.contactLede}</p>
+    </div>
+  </section>
+  <section>
+    <div class="wrap contact-grid">
+      <form action="https://formsubmit.co/2mmedia.il@gmail.com" method="POST">
+        <input type="hidden" name="_subject" value={`New message from 2mmedia.co (${lang})`}>
+        <input type="hidden" name="_captcha" value="false">
+        <input type="hidden" name="_template" value="table">
+        <div class="field">
+          <label for="name">{t.fieldName}</label>
+          <input id="name" name="name" type="text" required>
+        </div>
+        <div class="field">
+          <label for="email">{t.fieldEmail}</label>
+          <input id="email" name="email" type="email" required>
+        </div>
+        <div class="field">
+          <label for="message">{t.fieldMessage}</label>
+          <textarea id="message" name="message" rows="5" required></textarea>
+        </div>
+        <button class="btn big" type="submit">{t.send}</button>
+      </form>
+      <div class="contact-methods">
+        <a href="mailto:2mmedia.il@gmail.com">{t.fieldEmail} <span>2mmedia.il@gmail.com →</span></a>
+        <a href="tel:0547798676">{t.phone} <span>054-779-8676 →</span></a>
+        <a href={`https://wa.me/${WHATSAPP}`} target="_blank" rel="noopener">{t.whatsapp} <span>→</span></a>
+        <a href="https://instagram.com/2mmedia.il" target="_blank" rel="noopener">{t.instagram} <span>@2mmedia.il →</span></a>
+      </div>
+    </div>
+  </section>
+</Base>

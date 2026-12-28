@@ -1,0 +1,44 @@
+---
+// The front door: sends the visitor to the browser's language, English otherwise.
+import { SITE } from '../lib/config';
+import { LANGS, texts } from '../i18n';
+const description = texts('en').siteDescription;
+---
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>2M Media — Creative Agency</title>
+<meta name="description" content={description}>
+{LANGS.map((l) => <link rel="alternate" hreflang={l} href={`${SITE}/${l}/`}>)}
+<link rel="alternate" hreflang="x-default" href={`${SITE}/en/`}>
+<meta property="og:type" content="website">
+<meta property="og:url" content={`${SITE}/`}>
+<meta property="og:title" content="2M Media — Creative Agency">
+<meta property="og:description" content={description}>
+<meta name="twitter:card" content="summary">
+<link rel="icon" href="/assets/img/favicon.ico" sizes="any">
+<style is:inline>
+  body{background:#0a0a0a;color:#f3f1ea;font-family:sans-serif;display:flex;align-items:center;justify-content:center;height:100vh;margin:0;text-align:center;}
+  a{color:#ffe500;}
+</style>
+<script is:inline>
+  (function () {
+    var supported = ['en', 'ru', 'he'];
+    var lang = (navigator.language || navigator.userLanguage || 'en').slice(0, 2).toLowerCase();
+    if (supported.indexOf(lang) === -1) { lang = 'en'; }
+    window.location.replace('/' + lang + '/');
+  })();
+</script>
+</head>
+<body>
+  <noscript>
+    <div>
+      <p>2M Media — Creative Agency</p>
+      <p><a href="/en/">English</a> · <a href="/ru/">Русский</a> · <a href="/he/">עברית</a></p>
+    </div>
+  </noscript>
+  <p>Redirecting… <a href="/en/">Continue to site</a></p>
+</body>
+</html>

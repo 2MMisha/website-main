@@ -65,7 +65,9 @@
     "instagram": "Instagram",
     "photoVisit": "Visit website → photo.2mmedia.co",
     "soonPageTitle": "Coming Soon — 2M Media",
-    "rsmVisit": "Visit website → ristar.co"
+    "rsmVisit": "Visit website → ristar.co",
+    "events": "Events",
+    "myTickets": "My tickets"
   },
   "ru": {
     "siteDescription": "2M Media — креативное агентство: ведение социальных сетей, видеопродакшн, фотография, веб-дизайн, типографика и организация мероприятий.",
@@ -133,7 +135,9 @@
     "instagram": "Instagram",
     "photoVisit": "Перейти на сайт → photo.2mmedia.co",
     "soonPageTitle": "Скоро — 2M Media",
-    "rsmVisit": "Перейти на сайт → ristar.co"
+    "rsmVisit": "Перейти на сайт → ristar.co",
+    "events": "Мероприятия",
+    "myTickets": "Мои билеты"
   },
   "he": {
     "siteDescription": "2M Media היא סוכנות קריאייטיב: ניהול רשתות חברתיות, הפקת וידאו, צילום, עיצוב אתרים, עיצוב טיפוגרפי והפקת אירועים.",
@@ -201,6 +205,8 @@
     "instagram": "אינסטגרם",
     "photoVisit": "לביקור באתר → photo.2mmedia.co",
     "soonPageTitle": "בקרוב — 2M Media",
-    "rsmVisit": "לביקור באתר → ristar.co"
+    "rsmVisit": "לביקור באתר → ristar.co",
+    "events": "אירועים",
+    "myTickets": "הכרטיסים שלי"
   }
 }

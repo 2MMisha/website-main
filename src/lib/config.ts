@@ -1,6 +1,6 @@
 // Public by design: visitors can only run the functions the database allows them.
-export const SUPABASE_URL = 'https://imfihzwgkzzvpagssgmj.supabase.co';
-export const SUPABASE_KEY = 'sb_publishable_pklJmzGISF5QzZ3MeYfPhw_w-X5RtXn';
+export const SUPABASE_URL = 'https://nzcrrizkbvyettkvzxfv.supabase.co';
+export const SUPABASE_KEY = 'sb_publishable__4P_EcJhZIqK9HZxAYweZg_e-vlBie8';
 export const APP_FN = `${SUPABASE_URL}/functions/v1/app`;
 
 // ETUDE Dance School: only the public list of events with open sign-up.
