@@ -7,6 +7,17 @@ import type { EventFull } from '../../lib/types';
 import EventView from './EventView';
 import './events.css';
 
+/** This page is built in English: take the menu, the ticker and the footer of the right language from the gallery page. */
+async function dress(lang: Lang, slug: string) {
+  const page = new DOMParser().parseFromString(await (await fetch(`/${lang}/events/`)).text(), 'text/html');
+  for (const sel of ['.site-header .nav-links', '.site-header .lang-switch', '.site-header .mobile-panel', '.marquee', '.site-footer']) {
+    const from = page.querySelector(sel);
+    const to = document.querySelector(sel);
+    if (from && to) to.innerHTML = from.innerHTML;
+  }
+  for (const a of document.querySelectorAll<HTMLAnchorElement>('.site-header .lang-switch a')) a.href = `${a.getAttribute('href')}${encodeURIComponent(slug)}/`;
+}
+
 export default function EventFallback() {
   const [found, setFound] = useState<{ lang: Lang; event: EventFull } | null>(null);
   useEffect(() => {
@@ -29,6 +40,7 @@ export default function EventFallback() {
         document.documentElement.lang = lang;
         document.documentElement.dir = lang === 'he' ? 'rtl' : 'ltr';
         setFound({ lang, event });
+        void dress(lang, slug!).catch(() => {});
       })
       .catch(() => {});
   }, []);

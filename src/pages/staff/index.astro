@@ -1,0 +1,20 @@
+---
+// Door staff: QR scanner and cash desk. Its own bare page, not the site layout.
+import StaffApp from '../../components/staff/StaffApp';
+---
+<!doctype html>
+<html lang="ru" dir="ltr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="robots" content="noindex, nofollow" />
+    <meta name="theme-color" content="#0a0a0a" />
+    <meta name="format-detection" content="telephone=no" />
+    <title>2M Media · Staff</title>
+    <link rel="stylesheet" href="/assets/css/style.css" />
+  </head>
+  <body class="st-body">
+    <StaffApp client:only="preact" />
+    <noscript>JavaScript is required.</noscript>
+  </body>
+</html>

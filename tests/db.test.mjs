@@ -316,7 +316,7 @@ test('pay one ticket, then the rest; scanning', async () => {
   const other = await makeEvent();
   const o = await buy(ev, { items: [{ type: ev.types[0].id, qty: 3 }], expect: 300 });
   const [t1, t2, t3] = o.view.tickets;
-  const scan = (code, event = ev.id) => call('controller', 'scan_ticket', [code, event]);
+  const scan = (code, event = ev.id, id = null) => call('controller', 'scan_ticket', [code, event, id]);
 
   let s = await scan(t1.code);
   assert.deepEqual([s.state, s.order.due, s.order.tickets, s.order.entered], ['unpaid', 300, 3, 0]);
@@ -342,6 +342,18 @@ test('pay one ticket, then the rest; scanning', async () => {
   await call('admin', 'reset_entry', [t2.id]);
   assert.equal((await scan(t2.code)).state, 'ok');
   assert.equal((await call('admin', 'cancel_tickets', [o.view.id, [t2.id], 'cash', 'x'])).error, 'entered');
+  // The very same scan sent again after a lost answer is not a second entry; any other scan is.
+  const id = crypto.randomUUID();
+  s = await scan(t3.code, ev.id, id);
+  assert.deepEqual([s.state, s.again], ['ok', false]);
+  s = await scan(t3.code, ev.id, id);
+  assert.deepEqual([s.state, s.again], ['ok', true]);
+  assert.equal((await scan(t3.code, ev.id, crypto.randomUUID())).state, 'used');
+  assert.equal((await scan(t3.code)).state, 'used');
+  assert.equal((await rows(`select 1 from public.activity where ticket_id = $1 and action = 'enter'`, [t3.id])).length, 1);
+  await call('admin', 'reset_entry', [t3.id]);
+  assert.equal((await scan(t3.code, ev.id, id)).again, false);
+  await call('admin', 'reset_entry', [t3.id]);
   await call('admin', 'cancel_tickets', [o.view.id, [t3.id], 'cash', 'x']);
   assert.equal((await scan(t3.code)).state, 'cancelled');
 

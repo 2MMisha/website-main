@@ -200,6 +200,7 @@ export interface StaffEvent {
 export type ScanState = 'ok' | 'unpaid' | 'used' | 'cancelled' | 'wrong_event' | 'not_found';
 export interface ScanResult {
   state: ScanState; // 'ok' = just let in, the entry is already recorded
+  again?: boolean; // 'ok' for a scan sent again after its first answer got lost
   ticket?: TicketView;
   order?: { id: string; code: string; name: string; phone: string; tickets: number; entered: number; due: number };
   event_title?: L10n; // for wrong_event

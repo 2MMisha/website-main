@@ -685,9 +685,10 @@ begin
 end $$;
 
 -- One entry per ticket. Used by the scanner and by "pay and let in".
-create function private.scan(p_ticket uuid, p_event uuid) returns jsonb
+-- p_scan names one attempt: sent again after a lost answer it gets the same 'ok' (again = true).
+create function private.scan(p_ticket uuid, p_event uuid, p_scan uuid) returns jsonb
 language plpgsql security definer set search_path = '' as $$
-declare t public.tickets; o public.orders; v_state text;
+declare t public.tickets; o public.orders; v_state text; v_again boolean := false;
 begin
   select * into t from public.tickets x where x.id = p_ticket for update;
   if not found then return jsonb_build_object('state', 'not_found'); end if;
@@ -695,14 +696,18 @@ begin
   v_state := case
     when t.event_id is distinct from p_event then 'wrong_event'
     when t.status = 'cancelled' then 'cancelled'
+    when t.entered_at is not null and p_scan is not null and t.entered_scan = p_scan then 'again'
     when t.entered_at is not null then 'used'
     when t.paid_at is null then 'unpaid'
     else 'ok' end;
-  if v_state = 'ok' then
-    update public.tickets set entered_at = now(), entered_by = (select auth.uid()) where id = t.id returning * into t;
+  if v_state = 'again' then
+    v_state := 'ok';
+    v_again := true;
+  elsif v_state = 'ok' then
+    update public.tickets set entered_at = now(), entered_by = (select auth.uid()), entered_scan = p_scan where id = t.id returning * into t;
     perform private.log('enter', t.event_id, t.order_id, t.id);
   end if;
-  return jsonb_build_object('state', v_state, 'ticket', private.ticket_json(t),
+  return jsonb_build_object('state', v_state, 'again', v_again, 'ticket', private.ticket_json(t),
       'order', (select jsonb_build_object('id', o.id, 'code', o.code, 'name', o.name, 'phone', o.phone,
           'tickets', count(*), 'entered', count(x.entered_at), 'due', private.due(o.id))
         from public.tickets x where x.order_id = o.id and x.status = 'valid'))
@@ -711,7 +716,7 @@ begin
          else '{}'::jsonb end;
 end $$;
 
-create function public.scan_ticket(p_code text, p_event uuid) returns jsonb
+create function public.scan_ticket(p_code text, p_event uuid, p_scan uuid default null) returns jsonb
 language plpgsql security definer set search_path = '' as $$
 declare v_code text := upper(regexp_replace(coalesce(p_code, ''), '[[:space:]]', '', 'g')); v_id uuid; v_short text;
 begin
@@ -726,10 +731,10 @@ begin
     end if;
   end if;
   if v_id is null then return jsonb_build_object('state', 'not_found'); end if;
-  return private.scan(v_id, p_event);
+  return private.scan(v_id, p_event, p_scan);
 end $$;
 
-create function public.take_payment(p_order uuid, p_tickets uuid[], p_method text, p_enter uuid default null) returns jsonb
+create function public.take_payment(p_order uuid, p_tickets uuid[], p_method text, p_enter uuid default null, p_scan uuid default null) returns jsonb
 language plpgsql security definer set search_path = '' as $$
 declare v public.orders; v_sum numeric; v_scan jsonb;
 begin
@@ -741,7 +746,7 @@ begin
   v_sum := private.pay(v.id, p_tickets, p_method);
   if v_sum = 0 then return private.fail('already_paid'); end if;
   if p_enter is not null and exists (select 1 from public.tickets t where t.id = p_enter and t.order_id = v.id) then
-    v_scan := private.scan(p_enter, v.event_id);
+    v_scan := private.scan(p_enter, v.event_id, p_scan);
   end if;
   -- At the door nobody needs a mail.
   if p_enter is null and v.email <> '' then
@@ -1036,7 +1041,7 @@ language plpgsql security definer set search_path = '' as $$
 declare t public.tickets;
 begin
   perform private.require('admin');
-  update public.tickets set entered_at = null, entered_by = null where id = p_ticket returning * into t;
+  update public.tickets set entered_at = null, entered_by = null, entered_scan = null where id = p_ticket returning * into t;
   if not found then raise exception 'not_found'; end if;
   perform private.log('reset_entry', t.event_id, t.order_id, t.id);
 end $$;

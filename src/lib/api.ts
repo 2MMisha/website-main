@@ -76,10 +76,11 @@ export async function rpc<R>(fn: string, args: object = {}): Promise<R> {
 }
 export const staffMe = () => rpc<T.StaffMe | null>('staff_me');
 export const staffEvents = () => rpc<T.StaffEvent[]>('staff_events');
-export const scanTicket = (code: string, event: string) => rpc<T.ScanResult>('scan_ticket', { p_code: code, p_event: event });
+/** scan = a uuid for this attempt; send the same one again when no answer came. */
+export const scanTicket = (code: string, event: string, scan: string) => rpc<T.ScanResult>('scan_ticket', { p_code: code, p_event: event, p_scan: scan });
 /** tickets null = everything unpaid in the order. enter = ticket id to let in at once. */
-export const takePayment = (order: string, tickets: string[] | null, method: T.PayMethod, enter: string | null = null) =>
-  rpc<T.Result<{ amount: number; scan: T.ScanResult | null }, 'already_paid' | 'cancelled' | 'not_found'>>('take_payment', { p_order: order, p_tickets: tickets, p_method: method, p_enter: enter });
+export const takePayment = (order: string, tickets: string[] | null, method: T.PayMethod, enter: string | null = null, scan: string | null = null) =>
+  rpc<T.Result<{ amount: number; scan: T.ScanResult | null }, 'already_paid' | 'cancelled' | 'not_found'>>('take_payment', { p_order: order, p_tickets: tickets, p_method: method, p_enter: enter, p_scan: scan });
 export const staffFindOrders = (event: string, q: string) => rpc<T.StaffOrder[]>('staff_find_orders', { p_event: event, p_q: q });
 /** Sale at the desk: doc and email optional; pay = take the money at once. */
 export const staffCreateOrder = (p: Omit<T.NewOrder, 'doc_kind'> & { doc_kind?: 'tz' | 'passport'; pay?: T.PayMethod | null }) =>

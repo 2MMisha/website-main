@@ -183,6 +183,7 @@ create table public.tickets (
   paid_at timestamptz,
   entered_at timestamptz,
   entered_by uuid references public.staff (user_id) on delete set null,
+  entered_scan uuid, -- the scan that let the guest in; only a resend of that very scan sees green again
   created_at timestamptz not null default now(),
   unique (event_id, short)
 );
