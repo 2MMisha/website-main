@@ -75,7 +75,8 @@ export function Scanner({ gate, t, lang, eventId }: { gate: Gate; t: Texts; lang
   };
 
   const ios = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-  const steps = [['iPhone', t.iphoneSteps], ['Android', t.androidSteps]] as const;
+  const app = navigator.userAgent.includes('2MStaffApp'); // the Android app, see android/
+  const steps = app ? ([['Android', t.appSteps]] as const) : ([['iPhone', t.iphoneSteps], ['Android', t.androidSteps]] as const);
   const log = gate.log.filter((x) => x.event === eventId);
 
   return (
