@@ -82,8 +82,8 @@ export const scanTicket = (code: string, event: string, scan: string) => rpc<T.S
 export const takePayment = (order: string, tickets: string[] | null, method: T.PayMethod, enter: string | null = null, scan: string | null = null) =>
   rpc<T.Result<{ amount: number; scan: T.ScanResult | null }, 'already_paid' | 'cancelled' | 'not_found'>>('take_payment', { p_order: order, p_tickets: tickets, p_method: method, p_enter: enter, p_scan: scan });
 export const staffFindOrders = (event: string, q: string) => rpc<T.StaffOrder[]>('staff_find_orders', { p_event: event, p_q: q });
-/** Sale at the desk: doc and email optional; pay = take the money at once. */
-export const staffCreateOrder = (p: Omit<T.NewOrder, 'doc_kind'> & { doc_kind?: 'tz' | 'passport'; pay?: T.PayMethod | null }) =>
+/** Sale at the desk: the page asks for the document, email is optional; pay = take the money at once. */
+export const staffCreateOrder = (p: T.NewOrder & { pay?: T.PayMethod | null }) =>
   rpc<T.Result<{ id: string; token: string; code: string }, T.OrderError>>('staff_create_order', { p });
 
 // ---------- Admin ----------

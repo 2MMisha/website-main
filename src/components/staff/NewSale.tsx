@@ -123,7 +123,9 @@ export function NewSale({ event, gate, t, lang, onChanged, onFind, onAnother }: 
     if (!name.trim()) return { at: 'name', text: t.orderError.name };
     if (!validPhone(phone)) return { at: 'phone', text: t.orderError.phone };
     if (email.trim() && !/^\S+@\S+\.\S+$/.test(email.trim())) return { at: 'email', text: t.orderError.email };
-    if (doc.trim() && (docKind === 'tz' ? !validTz(doc) : doc.trim().length < 5)) return { at: 'doc', text: t.orderError.doc };
+    // Phone and document together are how the buyer finds lost tickets on the site, so a sale needs both.
+    if (!doc.trim()) return { at: 'doc', text: t.docNeeded };
+    if (docKind === 'tz' ? !validTz(doc) : !/^[A-Za-z0-9]{5,20}$/.test(doc.replace(/[\s-]/g, ''))) return { at: 'doc', text: t.orderError.doc };
     if (!free && !pay) return { at: 'form', text: t.choosePay };
     return null;
   };
@@ -150,7 +152,7 @@ export function NewSale({ event, gate, t, lang, onChanged, onFind, onAnother }: 
       name: name.trim(),
       phone: normPhone(phone),
       email: email.trim(),
-      ...(doc.trim() ? { doc_kind: docKind } : {}),
+      doc_kind: docKind,
       doc: doc.trim(),
       ...(promo ? { promo: promo.code } : {}),
       items: entry.filter((x) => qty[x.id]).map((x) => ({ type: x.id, qty: qty[x.id]! })),
@@ -248,10 +250,10 @@ export function NewSale({ event, gate, t, lang, onChanged, onFind, onAnother }: 
         <label class="st-label" for="st-e">{t.emailOpt}</label>
         <input id="st-e" class="st-input" type="email" dir="ltr" autocomplete="off" value={email} onInput={(e) => setEmail(e.currentTarget.value)} />
         {problem('email')}
-        <label class="st-label" for="st-d">{docKind === 'tz' ? t.docOpt : t.passportOpt}</label>
+        <label class="st-label" for="st-d">{docKind === 'tz' ? t.docTz : t.docPassport}</label>
         <div class="st-row">
           <input id="st-d" class="st-input" dir="ltr" inputMode={docKind === 'tz' ? 'numeric' : 'text'} autocomplete="off" value={doc} onInput={(e) => setDoc(e.currentTarget.value)} />
-          <select class="st-input st-auto" aria-label={t.docOpt} value={docKind} onChange={(e) => setDocKind(e.currentTarget.value as 'tz' | 'passport')}>
+          <select class="st-input st-auto" aria-label={t.docType} value={docKind} onChange={(e) => setDocKind(e.currentTarget.value as 'tz' | 'passport')}>
             <option value="tz">{t.docTz}</option>
             <option value="passport">{t.docPassport}</option>
           </select>
