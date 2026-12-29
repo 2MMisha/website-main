@@ -1,8 +1,9 @@
 import type { Lang } from '../../lib/config';
-import { dateLong, dateShort, priceRange, timeRange, tr } from '../../lib/format';
+import { dateLong, dateShort, money, priceRange, timeRange, tr } from '../../lib/format';
 import type { EventCard, SalesState } from '../../lib/types';
 import { eventsText } from '../../i18n/events';
 import { stateAt } from './data';
+import { percentOff, Price } from './sale';
 
 const part = (iso: string, lang: Lang, options: Intl.DateTimeFormatOptions) =>
   new Intl.DateTimeFormat({ en: 'en-GB', ru: 'ru-RU', he: 'he-IL' }[lang], { timeZone: 'Asia/Jerusalem', ...options }).format(new Date(iso));
@@ -28,7 +29,28 @@ export function Poster({ event, lang, large }: { event: Pick<EventCard, 'id' | '
   );
 }
 
-export function PosterCard({ card, lang, state, level = 3 }: { card: EventCard; lang: Lang; state: SalesState; level?: 2 | 3 }) {
+/** The price line; with a running sale also the old price and the percent. */
+function CardPrice({ card, lang, state, now }: { card: EventCard; lang: Lang; state: SalesState; now: number }) {
+  const { sale, full_from: full } = card;
+  if (!sale || full === undefined) return <>{priceRange(card, lang)}</>;
+  // The sale ran out on an open page: back to the full price until fresh data comes.
+  if (sale.ends_at && Date.parse(sale.ends_at) <= now) return <>{priceRange({ price_from: full, price_to: Math.max(full, card.price_to) }, lang)}</>;
+  if (state !== 'open') return <>{priceRange(card, lang)}</>;
+  return (
+    <>
+      {full > card.price_from && (
+        <>
+          <span class="ev-sr">{eventsText[lang].priceWas} </span>
+          <s>{money(full)}</s> <span class="ev-sr">{eventsText[lang].priceNow} </span>
+        </>
+      )}
+      {priceRange(card, lang)}
+      {sale.off > 0 && <> <span class="ev-off">{percentOff(sale.off)}</span></>}
+    </>
+  );
+}
+
+export function PosterCard({ card, lang, state, now, level = 3 }: { card: EventCard; lang: Lang; state: SalesState; now: number; level?: 2 | 3 }) {
   const t = eventsText[lang];
   const Heading = `h${level}` as 'h3';
   const summary = tr(card.summary, lang);
@@ -45,7 +67,7 @@ export function PosterCard({ card, lang, state, level = 3 }: { card: EventCard; 
           <span>{timeRange(card.starts_at, card.ends_at)}</span>
         </span>
         {place && <span class="ev-card-place" dir="auto">{place}</span>}
-        {state !== 'past' && state !== 'cancelled' && <span class="ev-card-price">{priceRange(card, lang)}</span>}
+        {state !== 'past' && state !== 'cancelled' && <span class="ev-card-price"><CardPrice card={card} lang={lang} state={state} now={now} /></span>}
       </span>
     </a>
   );
@@ -56,7 +78,7 @@ export function CardGrid({ cards, lang, now, past }: { cards: EventCard[]; lang:
     <ul class={past ? 'ev-grid ev-grid-past' : 'ev-grid'}>
       {cards.map((c) => (
         <li key={c.id}>
-          <PosterCard card={c} lang={lang} state={stateAt(c, now)} />
+          <PosterCard card={c} lang={lang} state={stateAt(c, now)} now={now} />
         </li>
       ))}
     </ul>

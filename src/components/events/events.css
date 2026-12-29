@@ -58,6 +58,22 @@ main.ev{ padding-bottom:5rem; min-height:60vh; }
 .ev-grid-past .ev-card-summary, .ev-grid-past .ev-card-place{ display:none; }
 .ev-grid-past .ev-card-when{ font-weight:500; font-size:.85rem; color:var(--bone-dim); }
 
+/* ---------- Sales ---------- */
+.ev s{ color:var(--bone-dim); font-weight:500; font-size:.85em; }
+.ev-stub s{ color:var(--ev-ink-soft); }
+.ev-off{ display:inline-block; padding:.05rem .4rem; background:var(--yellow); color:var(--black); font-weight:900; font-size:.85rem; }
+.ev-sales{ border:2px solid var(--yellow); margin:0 0 1.2rem !important; }
+.ev-sales li{ padding:.8rem 1rem; }
+.ev-sales li + li{ border-top:1px solid var(--line); }
+.ev .ev-sales p{ margin:0; max-width:none; }
+.ev .ev-sales .ev-sale-head{ color:var(--bone); font-weight:900; font-size:1.15rem; }
+.ev-sale-terms{ font-size:.9rem; }
+.ev .ev-sales .ev-sale-clock{ margin-top:.3rem; color:var(--bone); font-weight:700; }
+.ev-count{ display:inline-block; min-width:8ch; direction:ltr; unicode-bidi:isolate; font-family:var(--font-mono); font-variant-numeric:tabular-nums; color:var(--yellow); }
+.ev-sale-hint{ border-inline-start:3px solid var(--yellow); padding-inline-start:.75rem; margin-top:1rem; color:var(--bone); font-weight:700; }
+.ev-lines .ev-two{ display:flex; flex-direction:column; align-items:flex-end; line-height:1.3; }
+.ev-stub .ev-sale-note{ margin-top:.4rem; font-size:.85rem; color:var(--ev-ink-soft); }
+
 /* Typographic poster for events without one */
 .ev-type{ container-type:inline-size; display:flex; flex-direction:column; padding:7%; border:0; color:var(--black); }
 .ev-type-yellow{ background:var(--yellow); }

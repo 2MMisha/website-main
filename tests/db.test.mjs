@@ -6,6 +6,7 @@ import { pgcrypto } from '@electric-sql/pglite/contrib/pgcrypto';
 import { readdirSync, readFileSync } from 'node:fs';
 import { test, before } from 'node:test';
 import assert from 'node:assert/strict';
+import { priceOrder } from '../src/lib/price.ts';
 
 let db;
 const uid = (n) => `00000000-0000-0000-0000-0000000000${String(n).padStart(2, '0')}`;
@@ -92,7 +93,8 @@ before(async () => {
 
 const VISITOR = ['public_events', 'public_event', 'check_promo', 'create_order', 'order_by_token', 'find_my_tickets', 'cancel_my_order'];
 const STAFF = ['staff_me', 'staff_events', 'scan_ticket', 'take_payment', 'staff_find_orders', 'staff_create_order', 'admin_events',
-  'admin_event', 'save_event', 'delete_event', 'event_report', 'cancel_tickets', 'reset_entry', 'resend_tickets', 'make_promos', 'retry_mails', 'push_now'];
+  'admin_event', 'save_event', 'delete_event', 'event_report', 'cancel_tickets', 'reset_entry', 'resend_tickets', 'make_promos', 'retry_mails', 'push_now',
+  'admin_sales'];
 
 test('anon reads no table and runs only the visitor functions', async () => {
   const tables = await rows(`select schemaname s, tablename t from pg_tables where schemaname in ('public', 'private', 'vault')`);
@@ -129,7 +131,7 @@ test('each role is refused what it may not do', async () => {
   const id = uid(99);
   const adminOnly = [['admin_events', []], ['admin_event', [id]], ['save_event', [eventInput()]], ['delete_event', [id]],
     ['event_report', [id]], ['cancel_tickets', [id, null, null, '']], ['reset_entry', [id]], ['resend_tickets', [id]],
-    ['make_promos', [{ count: 1, prefix: 'X', percent: 5, amount: null }]]];
+    ['make_promos', [{ count: 1, prefix: 'X', percent: 5, amount: null }]], ['admin_sales', []]];
   for (const who of ['cashier', 'controller', 'outsider']) {
     for (const [fn, args] of adminOnly) await rejects(call(who, fn, args), /forbidden/);
   }
@@ -168,7 +170,7 @@ test('public shapes and the order view', async () => {
   assert.ok(full.pay_note.ru.includes('Bit'));
   const card = (await call('anon', 'public_events')).find((e) => e.id === ev.id);
   assert.deepEqual(Object.keys(card).sort(), ['address', 'ends_at', 'id', 'place', 'poster', 'poster_small', 'price_from', 'price_to',
-    'slug', 'source', 'starts_at', 'state', 'summary', 'title'].sort());
+    'full_from', 'sale', 'slug', 'source', 'starts_at', 'state', 'summary', 'title'].sort());
 
   const o = await buy(ev, { seats: ['r:0:1'], expect: 250, phone: '+972 (0)54-111-2233' });
   assert.match(o.token, /^[0-9a-f]{40}$/);
@@ -771,6 +773,309 @@ test('the push migration runs twice over the older ones, keeps the app id and ev
     assert.deepEqual((await rows('select status from public.mail_outbox order by id')).map((r) => r.status), ['off', 'sent']);
     assert.equal((await rows(`select 1 from information_schema.columns where table_name = 'settings' and column_name = 'notify_email'`)).length, 0);
     assert.deepEqual(await rows(`select proname, pronargs from pg_proc where proname in ('set_ready', 'summary_now')`), [{ proname: 'set_ready', pronargs: 3 }]);
+  } finally {
+    await db.close();
+    db = main;
+  }
+});
+
+// ---------- Sales ----------
+const SALES_SQL = '20261229230000_sales.sql';
+const sqlFile = (f) => readFileSync(new URL(`../supabase/migrations/${f}`, import.meta.url), 'utf8').replace(/create extension if not exists pg_(net|cron);/g, '');
+/** Written the way the admin page does it. */
+async function addSale(more = {}) {
+  const row = { percent: more.amount == null && more.price == null ? 20 : null, ...more };
+  const cols = Object.keys(row);
+  const r = await run('authenticated', U.admin, null,
+    `insert into public.sales (${cols.join(', ')}) values (${cols.map((_, i) => `$${i + 1}`).join(', ')}) returning id`,
+    cols.map((c) => (c === 'name' ? JSON.stringify(row[c]) : row[c])));
+  return r.rows[0].id;
+}
+const noSales = () => db.query('delete from public.sales');
+const full = (ev) => call('anon', 'public_event', [ev.slug]);
+const saleTickets = (ev, n, expect, over = {}) => ({ items: [{ type: ev.types[0].id, qty: n }], expect, ...over });
+const amounts = (o) => o.view.tickets.map((t) => t.amount);
+const sums = (o) => [o.view.subtotal, o.view.discount, o.view.total];
+const usedOf = async (id) => (await call('admin', 'admin_sales')).find((s) => s.id === id).used;
+
+test('sales: the migration runs again (and after the payments file was run again)', async () => {
+  await db.exec(sqlFile(SALES_SQL));
+  await db.exec(sqlFile(SALES_SQL));
+  assert.deepEqual(await rows(`select schedule, command from cron.job where name = '2m-sales'`),
+    [{ schedule: '* * * * *', command: 'select private.sale_tick()' }]);
+});
+
+test('sales: percent, shekels off, a new price; the order keeps them', async () => {
+  await noSales();
+  const ev = await makeEvent({ slug: 'sale-kinds' });
+  for (const [how, cost] of [[{ percent: 12.5 }, 87.5], [{ amount: 30 }, 70], [{ amount: 500 }, 0], [{ price: 60 }, 60]]) {
+    await noSales();
+    const id = await addSale({ ...how, name: { ru: 'Весна' }, event_id: ev.id });
+    const card = (await call('anon', 'public_events')).find((e) => e.id === ev.id);
+    assert.deepEqual([card.price_from, card.price_to, card.full_from], [cost, cost, 100]);
+    assert.deepEqual(card.sale, { name: { ru: 'Весна' }, off: Math.floor(100 - cost), ends_at: null });
+    const o = await buy(ev, saleTickets(ev, 2, cost * 2));
+    assert.deepEqual(sums(o), [200, 200 - cost * 2, cost * 2]);
+    assert.deepEqual(amounts(o), [cost, cost]);
+    assert.deepEqual(o.view.tickets.map((t) => [t.price, t.paid]), [[100, cost === 0], [100, cost === 0]]);
+    assert.deepEqual([o.view.sale_name, o.view.promo_code, o.view.due], [{ ru: 'Весна' }, null, cost * 2]);
+    const [s] = await call('admin', 'admin_sales');
+    assert.deepEqual([s.id, s.used, s.saved, s.event_id, s.type_ids], [id, 2, 200 - cost * 2, ev.id, []]);
+    const [found] = await call('cashier', 'staff_find_orders', [ev.id, o.view.code]);
+    assert.deepEqual(found.sale_name, { ru: 'Весна' });
+  }
+  await noSales();
+  const plain = await buy(ev, {});
+  assert.equal(plain.view.sale_name, null);
+  assert.equal((await one('select count(*)::int n from public.tickets where event_id = $1 and sale_id is not null', [ev.id])).n, 0);
+  await rejects(addSale({ percent: 10, amount: 5 }), /sales_check/);
+  await rejects(addSale({ percent: 101 }), /percent/);
+  await rejects(addSale({ starts_at: at(2), ends_at: at(1) }), /sales_check/);
+  await rejects(addSale({ min_qty: 0 }), /min_qty/);
+});
+
+test('sales: a limited number of tickets, and a cancelled one gives its place back', async () => {
+  await noSales();
+  const ev = await makeEvent({ slug: 'sale-limit' });
+  const id = await addSale({ percent: 50, max_tickets: 3, event_id: ev.id });
+  const first = await buy(ev, saleTickets(ev, 2, 100));
+  assert.equal((await full(ev)).sales[0].left, 1);
+  const second = await buy(ev, saleTickets(ev, 2, 150)); // only one of the two is left
+  assert.deepEqual(amounts(second), [50, 100]);
+  assert.deepEqual(second.view.sale_name, {});
+  assert.equal(await usedOf(id), 3);
+  const sold = await full(ev);
+  assert.deepEqual([sold.sales, sold.price_from, sold.sale], [[], 100, null]);
+  assert.equal((await buy(ev, {})).view.total, 100);
+  await call('anon', 'cancel_my_order', [first.token]);
+  assert.equal(await usedOf(id), 1);
+  assert.equal((await full(ev)).sales[0].left, 2);
+  await run('authenticated', U.admin, null, 'update public.sales set max_tickets = 500 where id = $1', [id]);
+  assert.equal((await full(ev)).sales[0].left, 100);
+});
+
+test('sales: time window, size of the order, per order, ticket type', async () => {
+  await noSales();
+  const ev = await makeEvent({ slug: 'sale-rules', types: [eventInput().types[0], seatType], seats: seatsOf(8) });
+  const [entry, vip] = ev.types;
+  await addSale({ starts_at: at(1) });
+  await addSale({ ends_at: at(-1) });
+  await addSale({ active: false });
+  assert.deepEqual((await full(ev)).sales, []);
+  assert.equal((await buy(ev, {})).view.total, 100);
+
+  await noSales();
+  await addSale({ starts_at: at(-1), ends_at: at(1), min_qty: 3 });
+  assert.equal((await full(ev)).price_from, 100, 'a price tag is for one ticket');
+  assert.equal((await buy(ev, saleTickets(ev, 2, 200))).view.total, 200);
+  assert.equal((await buy(ev, saleTickets(ev, 3, 240))).view.total, 240);
+
+  await noSales();
+  await addSale({ percent: 50, per_order: 2 });
+  assert.equal((await full(ev)).price_from, 50);
+  assert.deepEqual(amounts(await buy(ev, saleTickets(ev, 3, 200))), [50, 50, 100]);
+
+  await noSales();
+  await addSale({ percent: 10, type_ids: [vip.id], event_id: ev.id });
+  const f = await full(ev);
+  assert.deepEqual([f.price_from, f.price_to, f.full_from, f.sale.off, f.sales[0].types], [100, 135, 100, 10, [vip.id]]);
+  const o = await buy(ev, saleTickets(ev, 1, 235, { seats: ['r:0:0'] }));
+  assert.deepEqual(amounts(o), [100, 135]);
+  // a sale of types of another event is not this event's business
+  await noSales();
+  await addSale({ type_ids: [uid(9)] });
+  assert.deepEqual((await full(ev)).sales, []);
+  assert.equal((await buy(ev, saleTickets(ev, 1, 100))).view.total, 100);
+  assert.equal(entry.price, 100);
+});
+
+test('sales: one for all events shares its limit', async () => {
+  await noSales();
+  const a = await makeEvent({ slug: 'sale-all-a' });
+  const b = await makeEvent({ slug: 'sale-all-b' });
+  const id = await addSale({ amount: 40, max_tickets: 3 });
+  await buy(a, saleTickets(a, 2, 120));
+  const o = await buy(b, saleTickets(b, 2, 160));
+  assert.deepEqual(amounts(o), [60, 100]);
+  assert.equal(await usedOf(id), 3);
+  assert.deepEqual([(await full(a)).sales, (await full(b)).sales], [[], []]);
+});
+
+test('sales: against a promo code the better one counts', async () => {
+  await noSales();
+  const ev = await makeEvent({ slug: 'sale-promo' });
+  await addSale({ percent: 20, event_id: ev.id, name: { ru: 'Скидка' } });
+  await promo('BIG-30', { percent: 30, max_uses: 1 });
+  await promo('SMALL-10', { percent: 10, max_uses: 1 });
+  await promo('SAME-20', { amount: 40, max_uses: 1 });
+  await promo('OLD-99', { percent: 99, valid_until: at(-1) });
+  for (const code of ['SMALL-10', 'SMALL-10', 'SAME-20']) {
+    const o = await buy(ev, saleTickets(ev, 2, 160, { promo: code }));
+    assert.deepEqual([o.view.total, o.view.promo_code, o.view.sale_name], [160, null, { ru: 'Скидка' }], code);
+  }
+  assert.equal((await one(`select count(*)::int n from public.orders o join public.promo_codes c on c.id = o.promo_id where c.code in ('SMALL-10', 'SAME-20')`)).n, 0);
+  const big = await buy(ev, saleTickets(ev, 2, 140, { promo: 'big-30' }));
+  assert.deepEqual([big.view.total, big.view.promo_code, big.view.sale_name, amounts(big)], [140, 'BIG-30', null, [70, 70]]);
+  assert.equal((await one('select count(*)::int n from public.tickets t join public.orders o on o.id = t.order_id where o.token = $1 and t.sale_id is not null', [big.token])).n, 0);
+  const err = async (code) => (await call('anon', 'create_order', [order(ev, { expect: 80, promo: code })])).error;
+  assert.deepEqual([await err('BIG-30'), await err('OLD-99'), await err('NOPE-1')], ['promo_used', 'promo_expired', 'promo_invalid']);
+});
+
+test('sales: a wrong sum is told the right one; staff orders get the sale; 100% gives paid tickets', async () => {
+  await noSales();
+  const ev = await makeEvent({ slug: 'sale-staff' });
+  await addSale({ percent: 25, event_id: ev.id });
+  const r = await call('anon', 'create_order', [order(ev, saleTickets(ev, 2, 200))]);
+  assert.deepEqual([r.error, r.detail], ['price_changed', 150]);
+  const s = await call('cashier', 'staff_create_order', [order(ev, saleTickets(ev, 2, undefined, { pay: 'cash' }))]);
+  assert.equal(s.ok, true, JSON.stringify(s));
+  const v = await view(s.token);
+  assert.deepEqual([v.total, v.due, v.tickets.map((t) => t.amount)], [150, 0, [75, 75]]);
+  await noSales();
+  await addSale({ percent: 100, event_id: ev.id });
+  const free = await buy(ev, saleTickets(ev, 2, 0, { pay_by: 'bit' }));
+  assert.deepEqual([free.view.total, free.view.due, free.view.pay_by, free.view.tickets.map((t) => t.paid)], [0, 0, null, [true, true]]);
+});
+
+test('sales: what visitors see, and who may touch the table', async () => {
+  await noSales();
+  const ev = await makeEvent({ slug: 'sale-eyes' });
+  const id = await addSale({ percent: 15, name: { en: 'Now' }, note: 'SECRET-NOTE', max_tickets: 500, per_order: 4, event_id: ev.id, ends_at: at(2), created_at: at(-2) });
+  const older = await addSale({ amount: 5, created_at: at(-3) });
+  await addSale({ percent: 90, name: { en: 'SOON' }, starts_at: at(1) });
+  const f = await full(ev);
+  assert.deepEqual(f.sales.map((s) => s.id), [older, id]);
+  assert.deepEqual(Object.keys(f.sales[1]).sort(), ['amount', 'ends_at', 'id', 'left', 'min_qty', 'name', 'per_order', 'percent', 'price', 'types']);
+  assert.deepEqual([f.sales[1].percent, f.sales[1].left, f.sales[1].per_order, f.sales[0].amount, f.sales[0].left], [15, 100, 4, 5, null]);
+  assert.equal(f.sale.off, 15);
+  const text = JSON.stringify([f, await call('anon', 'public_events')]);
+  for (const secret of ['SECRET-NOTE', 'SOON', '"used"', '"saved"', 'max_tickets', 'starts_at":"' + at(1).slice(0, 10)]) assert.ok(!text.includes(secret), secret);
+
+  const as = (who, sql) => run(who === 'anon' ? 'anon' : 'authenticated', U[who], null, sql);
+  await rejects(as('anon', 'select * from public.sales'), /permission denied/);
+  await rejects(as('anon', 'insert into public.sales (percent) values (50)'), /permission denied/);
+  await rejects(as('anon', 'delete from public.sales'), /permission denied/);
+  await rejects(call('anon', 'admin_sales'), /permission denied/);
+  await rejects(call('cashier', 'admin_sales'), /forbidden/);
+  assert.equal((await as('cashier', 'select * from public.sales')).rows.length, 0);
+  await rejects(as('cashier', 'insert into public.sales (percent) values (50)'), /row-level security/);
+  await as('cashier', 'update public.sales set active = false');
+  await as('cashier', 'delete from public.sales');
+  assert.equal((await one('select count(*)::int n from public.sales where active')).n, 3);
+  assert.equal((await as('admin', 'select * from public.sales')).rows.length, 3);
+  assert.deepEqual((await call('admin', 'admin_sales')).map((s) => s.note), ['', 'SECRET-NOTE', '']);
+
+  // over or called off: no sales shown
+  await db.query(`update public.events set status = 'cancelled' where id = $1`, [ev.id]);
+  const off = await full(ev);
+  assert.deepEqual([off.sales, off.sale, off.price_from], [[], null, 100]);
+});
+
+test('sales: the site is rebuilt on a change and once when one starts or ends', async () => {
+  const changed = async () => (await one('select changed_at::text t from private.site_rebuild')).t;
+  const past = () => db.query(`update private.site_rebuild set changed_at = now() - interval '1 hour'`);
+  const tick = async () => { const a = await changed(); await db.exec('select private.sale_tick()'); return a !== await changed(); };
+  const forget = () => db.query('update private.site_rebuild set changed_at = null');
+  const minute = (n) => new Date(Date.now() + n * 60e3).toISOString();
+  await noSales();
+  for (const act of [
+    () => addSale({ starts_at: minute(60) }),
+    () => run('authenticated', U.admin, null, 'update public.sales set percent = 30'),
+    () => run('authenticated', U.admin, null, 'delete from public.sales'),
+  ]) {
+    await forget();
+    await act();
+    assert.notEqual(await changed(), null);
+  }
+  for (const span of [{ starts_at: minute(-1) }, { ends_at: minute(-1) }]) {
+    await noSales();
+    await addSale(span);
+    await past();
+    assert.equal(await tick(), true);
+    assert.equal(await tick(), false);
+  }
+  await noSales();
+  await addSale({ starts_at: minute(-120) }); // long before the last change
+  await addSale({ starts_at: minute(60), ends_at: minute(120) }); // not yet
+  await addSale({ starts_at: minute(-1), active: false });
+  await past();
+  assert.equal(await tick(), false);
+  await forget();
+  assert.equal(await tick(), true);
+  assert.equal(await tick(), false);
+  await noSales();
+  await forget();
+  assert.equal(await tick(), false);
+});
+
+test('sales: the database and price.ts count the same', async () => {
+  await noSales();
+  const types = [33.33, 99.99, 150.5, 0].map((price, i) => ({ id: null, zone: null, kind: 'entry', name: { ru: `T${i}` }, price, capacity: null, color: '#ffe500', sort: i }));
+  const ev = await makeEvent({ slug: 'sale-cross', types: [...types, { ...seatType, price: 77.77, sort: 4 }], seats: seatsOf(900) });
+  let seed = 7;
+  const rnd = (n) => Math.floor((seed = (seed * 48271) % 2147483647) / 2147483647 * n);
+  const pick = (a) => a[rnd(a.length)];
+  const codes = [null, null, null, 'X-P5', 'X-P35', 'X-P125', 'X-A7', 'X-A200'];
+  for (const c of codes.filter(Boolean)) await promo(c, c[2] === 'P' ? { percent: c === 'X-P125' ? 12.5 : +c.slice(3) } : { amount: +c.slice(3) });
+  const promos = Object.fromEntries((await rows(`select code, percent::float8, amount::float8 from public.promo_codes where code like 'X-%'`)).map((r) => [r.code, r]));
+  let seat = 0, bySale = 0, byPromo = 0, limited = 0;
+  for (let n = 0; n < 200; n++) {
+    if (n % 8 === 0) {
+      await noSales();
+      for (let i = rnd(5); i >= 0; i--) {
+        const how = pick([{ percent: pick([5, 12.5, 33.33, 50, 100, 0.01]) }, { amount: pick([0.5, 10, 33.33, 120]) }, { price: pick([0, 20, 66.66, 99.99]) }]);
+        await addSale({ ...how, type_ids: rnd(3) ? [] : ev.types.filter(() => rnd(2)).map((t) => t.id), min_qty: pick([1, 1, 1, 2, 4]),
+          per_order: pick([null, null, 1, 2, 5]), max_tickets: pick([null, null, 1, 3, 7, 20]), event_id: rnd(2) ? ev.id : null });
+      }
+    }
+    const f = await full(ev);
+    const qty = f.types.slice(0, 4).map(() => pick([0, 0, 1, 2, 3]));
+    const seats = [];
+    for (let i = pick([0, 0, 1, 2]); i > 0 || qty.every((q) => !q) && !seats.length; i--) seats.push(`r:0:${seat++}`);
+    const vip = f.types[4];
+    const lines = [...f.types.slice(0, 4).flatMap((t, i) => Array(qty[i]).fill({ type: t.id, price: t.price })),
+      ...seats.map(() => ({ type: vip.id, price: vip.price }))].slice(0, 100);
+    if (lines.length > ev.max_per_order) continue;
+    const code = pick(codes);
+    const want = priceOrder(lines, f.sales, code ? promos[code] : null, Date.now());
+    const o = await buy(ev, { items: f.types.slice(0, 4).map((t, i) => ({ type: t.id, qty: qty[i] })).filter((x) => x.qty), seats, promo: code, expect: want.total });
+    const where = `cart ${n}: ${JSON.stringify([lines.map((l) => l.price), f.sales, code])}`;
+    assert.deepEqual(sums(o), [want.subtotal, want.discount, want.total], where);
+    const got = await rows(`select t.amount::float8 amount, t.sale_id sale from public.tickets t join public.orders o on o.id = t.order_id where o.token = $1 order by t.n`, [o.token]);
+    if (want.by === 'promo') {
+      byPromo++;
+      assert.deepEqual(got.map((t) => t.sale), lines.map(() => null), where);
+      assert.equal(Math.round(got.reduce((a, t) => a + t.amount * 100, 0)), Math.round(want.total * 100), where);
+    } else {
+      bySale += want.by === 'sale';
+      limited += (f.sales ?? []).some((s) => s.left !== null && s.left < lines.length);
+      assert.deepEqual(got, want.lines.map((l) => ({ amount: l.amount, sale: l.sale })), where);
+    }
+  }
+  assert.ok(bySale > 60 && byPromo > 15 && limited > 10, `${bySale} ${byPromo} ${limited}`);
+  const over = await rows(`select s.id from public.sales s where s.max_tickets < (select count(*) from public.tickets t where t.sale_id = s.id and t.status = 'valid')`);
+  assert.deepEqual(over, []);
+  await noSales();
+});
+
+test('sales: loads without the push file, which still loads afterwards', async () => {
+  const main = db;
+  db = new PGlite({ extensions: { pgcrypto } });
+  try {
+    await db.exec(readFileSync(new URL('./stubs.sql', import.meta.url), 'utf8'));
+    const files = readdirSync(new URL('../supabase/migrations/', import.meta.url)).filter((f) => f.endsWith('.sql')).sort();
+    for (const f of files.filter((f) => f !== PUSH_SQL)) await db.exec(sqlFile(f));
+    await db.exec(sqlFile(SALES_SQL));
+    await db.query('insert into auth.users values ($1, $2)', [U.admin, 'admin@test.il']);
+    await call('service', 'staff_upsert', [U.admin, 'Admin', 'admin', null, 'admin@test.il']);
+    const ev = await makeEvent({ slug: 'no-push' });
+    await addSale({ event_id: ev.id });
+    assert.equal((await buy(ev, { expect: 80 })).view.total, 80);
+    await db.exec(sqlFile(PUSH_SQL));
+    await db.exec(sqlFile(SALES_SQL));
+    assert.equal((await buy(ev, { expect: 80 })).view.total, 80);
+    assert.equal((await call('admin', 'admin_sales'))[0].used, 2);
+    await db.exec('select private.tick(); select private.sale_tick()');
   } finally {
     await db.close();
     db = main;

@@ -156,6 +156,9 @@
 .st-ticket p { color: var(--black) !important; }
 .st-qr { width: min(280px, 100%); height: auto; aspect-ratio: 1; }
 .st-app p.st-ticket-name { font-size: 1.2rem; font-weight: 900; }
+.st-app s { opacity: .6; font-weight: 500; font-size: .85em; }
+.st-app p.st-help { overflow-wrap: anywhere; }
+.st-app .ev-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 @media (max-height: 720px) {
   .st-symbol { font-size: 4.5rem; }
   .st-result h2 { font-size: 2.2rem; }

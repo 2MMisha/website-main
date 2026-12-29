@@ -16,7 +16,7 @@ import { Journal, Settings } from './Settings';
 // Before anything else: the admin's sign-in is kept apart from the door staff's.
 if (typeof window !== 'undefined') db('admin');
 
-const NAV = [['events', 'Мероприятия'], ['halls', 'Залы'], ['promos', 'Промокоды'], ['staff', 'Сотрудники'], ['settings', 'Настройки'], ['log', 'Журнал']] as const;
+const NAV = [['events', 'Мероприятия'], ['halls', 'Залы'], ['promos', 'Скидки'], ['staff', 'Сотрудники'], ['settings', 'Настройки'], ['log', 'Журнал']] as const;
 
 const readHash = () => location.hash.replace(/^#\/?/, '').split('/').filter(Boolean).map(decodeURIComponent);
 
@@ -81,7 +81,7 @@ function Panel({ me, onExit }: { me: StaffMe; onExit: () => void }) {
           : b === 'edit' ? <EventEditor key={a} id={a} />
           : <EventPage key={a} id={a} tab={b ?? 'orders'} orderId={c} />)}
         {current === 'halls' && <Halls hallId={a} layoutId={b} />}
-        {current === 'promos' && <Promos />}
+        {current === 'promos' && <Promos key={b ?? ''} sale={a === 'sale' ? b : undefined} />}
         {current === 'staff' && <StaffList me={me} />}
         {current === 'settings' && <Settings />}
         {current === 'log' && <Journal />}

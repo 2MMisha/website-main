@@ -15,11 +15,12 @@ const fallback = (l: L10n, lang: Lang) => {
   return `Пусто: посетители увидят ${LANG_WORD[from]} текст «${shown.length > 60 ? `${shown.slice(0, 60)}…` : shown}».`;
 };
 
-export function L10nFields({ fields, lang, onLang, onChange }: { fields: L10nSpec[]; lang: Lang; onLang: (l: Lang) => void; onChange: (key: string, value: L10n) => void }) {
+/** optional: nothing has to be filled in, so an empty tab is not marked. */
+export function L10nFields({ fields, lang, onLang, onChange, optional }: { optional?: boolean; fields: L10nSpec[]; lang: Lang; onLang: (l: Lang) => void; onChange: (key: string, value: L10n) => void }) {
   return (
     <>
       <Tabs value={lang} onPick={onLang} tabs={LANG_ORDER.map((l) => {
-        const empty = fields.filter((f) => !f.value[l]?.trim()).length;
+        const empty = optional ? 0 : fields.filter((f) => !f.value[l]?.trim()).length;
         return [l, <>{LANG_NAMES[l]}{empty > 0 && <span class="ad-miss">{empty === fields.length ? 'не заполнен' : `пусто: ${empty}`}</span>}</>] as [Lang, ComponentChildren];
       })} />
       {fields.map((f) => {

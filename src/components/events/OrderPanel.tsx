@@ -4,25 +4,20 @@ import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { checkPromo, createOrder } from '../../lib/api';
 import { AT_DOOR, PAY_METHODS, type Lang } from '../../lib/config';
 import { money, normPhone, seatText, tr, validPhone, validTz, dateTime } from '../../lib/format';
+import { serverNow } from '../../lib/clock';
+import { priceOrder, salePrice } from '../../lib/price';
 import { planSeats } from '../../lib/plan';
-import type { EventFull, NewOrder, OrderError, PayMethod, PlanSeat, TicketType } from '../../lib/types';
+import type { EventFull, NewOrder, OrderError, PayMethod, PlanSeat, PublicSale, TicketType } from '../../lib/types';
 import { eventsText } from '../../i18n/events';
 import PlanView from '../plan/PlanView';
 import { stateAt } from './data';
+import { limitNotes, minus, moreHint, Price, saleNames } from './sale';
 
 type Field = 'name' | 'phone' | 'email' | 'doc' | 'pay' | 'consent';
 type Promo = { code: string; percent: number | null; amount: number | null };
 type FormError =
   | { code: 'seat_taken'; seats: string }
-  | { code: 'empty' | 'too_many' | 'no_places' | 'closed' | 'price_changed' | 'too_many_unpaid' | 'rate' | 'network' };
-
-/** The same rounding as the database: in agorot, never more than the tickets cost. */
-export function discountOf(subtotal: number, promo: Promo | null): number {
-  if (!promo) return 0;
-  const agorot = Math.round(subtotal * 100);
-  const off = promo.percent != null ? Math.round((agorot * promo.percent) / 100 + 1e-7) : Math.round((promo.amount ?? 0) * 100);
-  return Math.min(agorot, off) / 100;
-}
+  | { code: 'empty' | 'too_many' | 'no_places' | 'closed' | 'price_changed' | 'sale_over' | 'too_many_unpaid' | 'rate' | 'network' };
 
 const emptyForm = { name: '', phone: '', email: '', docKind: 'tz' as 'tz' | 'passport', doc: '', promo: '', pay: '' as PayMethod | '', consent: false };
 
@@ -57,7 +52,7 @@ export default function OrderPanel({ lang, event, open, onClose, reload }: Props
   const types = useMemo(() => new Map(event.types.map((x) => [x.id, x])), [event.types]);
   const entryTypes = event.types.filter((x) => x.kind === 'entry');
 
-  const closed = stateAt(event, Date.now());
+  const closed = stateAt(event, serverNow());
   const max = event.max_per_order;
   const count = picked.length + Object.values(qty).reduce((a, b) => a + b, 0);
 
@@ -65,16 +60,40 @@ export default function OrderPanel({ lang, event, open, onClose, reload }: Props
     const s = list.get(key);
     return s ? seatText({ place: s.place, row: s.row, seat: s.seat }, lang) : '';
   };
-  const lines = [
+  // Priced in the database's order: entry tickets by event.types, then the seats as they are sent.
+  const now = serverNow();
+  const tickets = [
+    ...entryTypes.flatMap((x) => Array.from({ length: qty[x.id] ?? 0 }, () => ({ key: x.id, type: x.id, price: x.price }))),
     ...picked.map((key) => {
       const type = types.get(publicSeats.get(key)?.t ?? '');
-      return { id: key, type, text: seatName(key), price: type?.price ?? 0, n: 1, seat: true };
+      return { key, type: type?.id ?? '', price: type?.price ?? 0 };
     }),
-    ...entryTypes.filter((x) => qty[x.id]).map((type) => ({ id: type.id, type, text: '', price: type.price * qty[type.id], n: qty[type.id], seat: false })),
   ];
-  const subtotal = lines.reduce((sum, l) => sum + Math.round(l.price * 100), 0) / 100;
-  const discount = discountOf(subtotal, promo);
-  const total = Math.round((subtotal - discount) * 100) / 100;
+  const priced = priceOrder(tickets, event.sales, promo, now);
+  const { subtotal, discount, total } = priced;
+  /** One line of the summary: its tickets before and after the sale. */
+  const sums = (key: string) => {
+    const mine = priced.lines.filter((_, i) => tickets[i].key === key);
+    const add = (of: 'price' | 'amount') => mine.reduce((n, l) => n + Math.round(l[of] * 100), 0) / 100;
+    return { full: add('price'), price: add('amount'), sold: mine.filter((l) => l.sale).length };
+  };
+  const lines = [
+    ...picked.map((key) => ({ id: key, type: types.get(publicSeats.get(key)?.t ?? ''), text: seatName(key), n: 1, seat: true, ...sums(key) })),
+    ...entryTypes.filter((x) => qty[x.id]).map((type) => ({ id: type.id, type, text: '', n: qty[type.id], seat: false, ...sums(type.id) })),
+  ];
+  const hint = moreHint(tickets, event, promo, now, lang);
+  const notes = limitNotes(tickets, priced, event, now, lang);
+  // What the discount line is called; without sales the window reads as before.
+  const discountName = priced.by === 'sale' ? saleNames(priced, event.sales, lang) : priced.by === 'promo' && event.sales?.length ? `${t.promo} ${promo?.code}` : t.discount;
+  /** The price of one ticket of this type on its own, with the old one when a sale lowers it. */
+  const each = (type: TicketType) => <Price was={type.price} value={salePrice(type, event.sales, now)?.price ?? type.price} lang={lang} />;
+  // A sale that runs out while the order is open: say that the sum has changed.
+  const used = useRef<PublicSale[]>([]);
+  const usedIds = [...new Set(priced.lines.map((l) => l.sale))].join();
+  useEffect(() => {
+    if (used.current.some((s) => s.ends_at && Date.parse(s.ends_at) <= serverNow()) && count) setFormError({ code: 'sale_over' });
+    used.current = (event.sales ?? []).filter((s) => priced.lines.some((l) => l.sale === s.id));
+  }, [usedIds]);
   // The usual rules stand next to each way to pay; only an event's own text is shown in full.
   const payNote = tr(event.pay_note, lang) === t.payDefault ? '' : tr(event.pay_note, lang);
 
@@ -145,7 +164,8 @@ export default function OrderPanel({ lang, event, open, onClose, reload }: Props
   const zoneNote = (zone: string) => {
     const type = zoneTypes(zone)[0] ?? event.types.find((x) => x.zone === zone);
     if (!type) return undefined;
-    return type.left === 0 ? t.none : type.price ? money(type.price) : t.free;
+    const price = salePrice(type, event.sales, now)?.price ?? type.price;
+    return type.left === 0 ? t.none : price ? money(price) : t.free;
   };
   const pickedZones: Record<string, number> = {};
   for (const x of entryTypes) if (x.zone && qty[x.id]) pickedZones[x.zone] = (pickedZones[x.zone] ?? 0) + qty[x.id];
@@ -249,7 +269,8 @@ export default function OrderPanel({ lang, event, open, onClose, reload }: Props
         email: form.email.trim(),
         doc_kind: form.docKind,
         doc: form.doc.replace(/[\s-]/g, '').toUpperCase(),
-        ...(promo ? { promo: promo.code } : {}),
+        // A sale and a code do not add up: the code is sent only when the sale is not the better one.
+        ...(promo && priced.by !== 'sale' ? { promo: promo.code } : {}),
         ...(total > 0 && form.pay ? { pay_by: form.pay } : {}),
         items: entryTypes.filter((x) => qty[x.id]).map((x) => ({ type: x.id, qty: qty[x.id] })),
         seats: picked,
@@ -286,8 +307,8 @@ export default function OrderPanel({ lang, event, open, onClose, reload }: Props
       ? formError.seats
         ? t.errors.seat_taken(formError.seats)
         : t.errors.seat_taken_plain
-      : formError.code === 'price_changed'
-        ? t.errors.price_changed(money(total))
+      : formError.code === 'price_changed' || formError.code === 'sale_over'
+        ? t.errors[formError.code](money(total))
         : t.errors[formError.code];
   const alert = (
     <div role="alert">
@@ -306,7 +327,7 @@ export default function OrderPanel({ lang, event, open, onClose, reload }: Props
         <span class="ev-swatch" style={{ background: type.color }} />
         <span class="ev-qty-name">
           <b dir="auto">{tr(type.name, lang)}</b>
-          <span>{type.price ? money(type.price) : t.free}</span>
+          <span>{each(type)}</span>
           {type.left !== null && type.left <= 10 && <em>{type.left > 0 ? t.left(type.left) : t.none}</em>}
         </span>
         <span class="ev-qty-buttons">
@@ -333,8 +354,9 @@ export default function OrderPanel({ lang, event, open, onClose, reload }: Props
                 <span>
                   <b dir="auto">{tr(l.type?.name, lang)}{l.n > 1 ? ` × ${l.n}` : ''}</b>
                   {l.text && <span>{l.text}</span>}
+                  {l.sold > 0 && l.sold < l.n && <span>{t.salePart(l.sold, l.n)}</span>}
                 </span>
-                <span class="ev-num">{l.price ? money(l.price) : t.free}</span>
+                <span class={`ev-num${l.full > l.price ? ' ev-two' : ''}`}><Price was={l.full} value={l.price} lang={lang} /></span>
                 {l.seat && step === 'choose' ? (
                   <button type="button" onClick={() => setPicked(picked.filter((k) => k !== l.id))} aria-label={`${t.remove}: ${l.text}`}>×</button>
                 ) : null}
@@ -344,10 +366,11 @@ export default function OrderPanel({ lang, event, open, onClose, reload }: Props
         ) : (
           <p class="ev-stub-sub">{t.emptyOrder}</p>
         )}
+        {notes.map((n) => <p class="ev-sale-note" key={n}>{n}</p>)}
         {discount > 0 && (
           <dl class="ev-sums">
             <div><dt>{t.subtotal}</dt><dd>{money(subtotal)}</dd></div>
-            <div><dt>{t.discount}</dt><dd>{`\u2066−${money(discount)}\u2069`}</dd></div>
+            <div><dt dir="auto">{discountName}</dt><dd>{minus(discount)}</dd></div>
           </dl>
         )}
       </div>
@@ -421,12 +444,13 @@ export default function OrderPanel({ lang, event, open, onClose, reload }: Props
                           {event.types.filter((x) => x.kind === 'seat').map((x) => (
                             <li key={x.id}>
                               <span class="ev-swatch" style={{ background: x.color }} />
-                              <span dir="auto">{tr(x.name, lang)}</span> <b>{x.price ? money(x.price) : t.free}</b>
+                              <span dir="auto">{tr(x.name, lang)}</span> <b>{each(x)}</b>
                             </li>
                           ))}
                         </ul>
                       )}
                       {entryTypes.length > 0 && <ul class="ev-qtys">{entryTypes.map(stepper)}</ul>}
+                      {hint && <p class="ev-sale-hint" role="status">{hint}</p>}
                     </>
                   ) : (
                     <>
@@ -469,7 +493,7 @@ export default function OrderPanel({ lang, event, open, onClose, reload }: Props
                             />
                             <button type="button" class="btn outline ev-btn" onClick={applyPromo} disabled={promoBusy || !form.promo.trim()}>{t.apply}</button>
                           </span>
-                          <span class={promoError ? 'ev-error' : 'ev-ok'} role="status">{promoError || (promo ? t.applied(promo.code) : '')}</span>
+                          <span class={promoError ? 'ev-error' : 'ev-ok'} role="status">{promoError || (promo ? (priced.by === 'sale' ? t.saleBetter : t.applied(promo.code)) : '')}</span>
                         </div>
                       </div>
                       {total > 0 && (

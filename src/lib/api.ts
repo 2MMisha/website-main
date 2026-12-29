@@ -1,6 +1,7 @@
 // Every call to the database and the edge function, typed. Pages use only this.
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { APP_FN, ETUDE_KEY, ETUDE_SIGNUP, ETUDE_URL, SUPABASE_KEY, SUPABASE_URL } from './config';
+import { setServerTime } from './clock';
 import type * as T from './types';
 
 async function anonRpc<R>(base: string, key: string, fn: string, args: object = {}): Promise<R> {
@@ -51,7 +52,11 @@ export async function allEvents(): Promise<T.EventCard[]> {
 }
 export async function eventBySlug(slug: string): Promise<T.EventFull | null> {
   if (slug.startsWith('etude-')) return (await etudeEvents()).find((e) => e.slug === slug) ?? null;
-  return pub<T.EventFull | null>('public_event', { p_slug: slug });
+  const found = await pub<(T.EventFull & { now?: string }) | null>('public_event', { p_slug: slug });
+  if (!found) return null;
+  const { now, ...event } = found;
+  setServerTime(now);
+  return event;
 }
 export const checkPromo = (event: string, code: string) =>
   pub<T.Result<{ code: string; percent: number | null; amount: number | null }, 'promo_invalid' | 'promo_expired' | 'promo_used' | 'rate'>>('check_promo', { p_event: event, p_code: code });
@@ -110,7 +115,9 @@ export const pushNow = () => rpc<T.Result<object, 'no_app'>>('push_now');
 export const resendTickets = (order: string) => rpc<T.Result<object, 'no_email' | 'mail_off'>>('resend_tickets', { p_order: order });
 export const makePromos = (p: { count: number; prefix: string; percent: number | null; amount: number | null; event_id: string | null; valid_until: string | null; note: string }) =>
   rpc<string[]>('make_promos', { p });
-// halls, hall_layouts, promo_codes, settings, staff, activity: db().from(...) directly (RLS lets only the admin in).
+/** Newest first. Fails with an old database: the function is missing. */
+export const adminSales = () => rpc<T.Sale[]>('admin_sales');
+// halls, hall_layouts, promo_codes, sales, settings, staff, activity: db().from(...) directly (RLS lets only the admin in).
 
 // ---------- Edge function: sign-in and staff accounts ----------
 export type StaffAction =

@@ -51,7 +51,7 @@ export function OrderDetails({ order: o, event, reload, onClose }: { order: Staf
           {dateTime(o.created_at, 'ru')}, {o.source === 'staff' ? `продажа в кассе${o.created_by_name ? ` (${o.created_by_name})` : ''}` : 'заказ с сайта'}
           {o.doc_last4 ? `, документ …${o.doc_last4}` : ''}
         </p>
-        <p>Сумма {money(o.total)}{o.discount > 0 ? ` (скидка ${money(o.discount)}${o.promo_code ? `, ${o.promo_code}` : ''})` : ''}.{' '}
+        <p>Сумма {money(o.total)}{o.discount > 0 ? ` (скидка ${money(o.discount)}${o.promo_code ? `, ${o.promo_code}` : ''}${o.sale_name ? `, ${tr(o.sale_name, 'ru') || 'распродажа'}` : ''})` : ''}.{' '}
           {o.status === 'active' && (o.due > 0 ? <b class="ad-due">К оплате {money(o.due)}</b> : <b class="ad-ok">Оплачен</b>)}</p>
         {o.status === 'active' && o.due > 0 && o.pay_by && <p>Хочет платить: <b>{METHODS[o.pay_by].toLowerCase()}</b>. {AT_DOOR.includes(o.pay_by) ? 'Заплатит на входе.' : <b class="ad-due">Свяжитесь с покупателем для оплаты.</b>}</p>}
         {o.cancel_reason && <p class="ad-muted">Причина отмены: {o.cancel_reason}</p>}

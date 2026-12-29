@@ -10,7 +10,7 @@ import './events.css';
 export default function Gallery({ lang, initial, builtAt }: { lang: Lang; initial: EventCard[]; builtAt: number }) {
   const t = eventsText[lang];
   const cards = useCards(initial);
-  const now = useNow(builtAt);
+  const now = useNow(builtAt, cards.map((c) => c.sale?.ends_at));
   const upcoming = cards.filter((c) => !isOver(c, now));
   const past = cards.filter((c) => isOver(c, now)).reverse();
   return (

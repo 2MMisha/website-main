@@ -3,6 +3,7 @@ import { adminEvents, makePromos } from '../../lib/api';
 import { money, tr, dateTime } from '../../lib/format';
 import type { AdminEvent } from '../../lib/types';
 import { excel } from './excel';
+import { Sales } from './Sales';
 import { allRows, copy, fromWall, num, run, shortDate, table } from './lib';
 import { Act, Field, Loading, checked, confirmBox, useLoad, val } from './ui';
 
@@ -10,7 +11,8 @@ interface Promo { id: string; code: string; event_id: string | null; percent: nu
 
 const discount = (p: { percent: number | null; amount: number | null }) => (p.percent != null ? `${Number(p.percent)}%` : money(Number(p.amount)));
 
-export function Promos() {
+/** The «Скидки» page: sales, then promo codes. sale = the event to start a new sale for. */
+export function Promos({ sale }: { sale?: string }) {
   const data = useLoad(async () => {
     const [promos, used, events] = await Promise.all([
       allRows<Promo>(() => table('promo_codes').select('*').order('created_at', { ascending: false }).order('id')),
@@ -36,7 +38,9 @@ export function Promos() {
     : p.max_uses && (uses.get(p.id) ?? 0) >= p.max_uses ? 'использован' : 'действует';
   return (
     <>
-      <div class="ad-head"><h1>Промокоды</h1></div>
+      <div class="ad-head"><h1>Скидки</h1></div>
+      <Sales events={events} preset={sale} />
+      <h2 class="ad-part">Промокоды</h2>
       <NewPromo events={events} reload={data.reload} />
       <Field label="Поиск по коду или заметке"><input type="search" value={q} onInput={(e) => setQ(val(e))} /></Field>
       {!found.length ? <p class="ad-note">{promos.length ? 'Ничего не нашлось.' : 'Промокодов пока нет.'}</p> : (

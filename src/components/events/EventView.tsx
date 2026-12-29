@@ -1,13 +1,16 @@
 import { useEffect, useState } from 'preact/hooks';
 import { SITE, type Lang } from '../../lib/config';
 import { eventBySlug } from '../../lib/api';
-import { dateLong, money, priceRange, timeRange, tr } from '../../lib/format';
+import { dateLong, dateTime, money, priceRange, timeRange, tr } from '../../lib/format';
+import { serverNow } from '../../lib/clock';
+import { salePrice } from '../../lib/price';
 import type { EventFull } from '../../lib/types';
 import { eventsText } from '../../i18n/events';
 import { Poster } from './Cards';
 import { stateAt, useNow } from './data';
 import { calendarFile, mapLink } from './meta';
 import OrderPanel from './OrderPanel';
+import { offText, openSales, Price, saleTerms } from './sale';
 import './events.css';
 
 /** Plain text with safe links: nothing from the database is ever read as HTML. */
@@ -25,12 +28,24 @@ function RichText({ text }: { text: string }) {
   );
 }
 
+/** hh:mm:ss to the end of a sale. A screen reader reads it only when asked (role="timer"). */
+function Countdown({ end, from }: { end: number; from: number }) {
+  const [now, setNow] = useState(from); // the server's time first, so hydration matches
+  useEffect(() => {
+    setNow(serverNow());
+    const id = setInterval(() => setNow(serverNow()), 1000);
+    return () => clearInterval(id);
+  }, []);
+  const s = Math.max(0, Math.ceil((end - now) / 1000));
+  return <span class="ev-count" role="timer">{[s / 3600, (s / 60) % 60, s % 60].map((n) => String(Math.floor(n)).padStart(2, '0')).join(':')}</span>;
+}
+
 export default function EventView({ lang, initial, builtAt }: { lang: Lang; initial: EventFull; builtAt: number }) {
   const t = eventsText[lang];
   const [event, setEvent] = useState<EventFull | null>(initial);
   const [ordering, setOrdering] = useState(false);
   const [copied, setCopied] = useState(false);
-  const now = useNow(builtAt);
+  const now = useNow(builtAt, event?.sales?.map((s) => s.ends_at));
 
   /** Fresh data from the database; on failure the page keeps what it has. */
   const reload = async (): Promise<EventFull | null> => {
@@ -52,6 +67,11 @@ export default function EventView({ lang, initial, builtAt }: { lang: Lang; init
   }, []);
 
   const state = event ? stateAt(event, now) : 'closed';
+  // A sale ran out: the prices here switch by themselves; ask what is on now.
+  const ended = event?.sales?.filter((s) => s.ends_at && Date.parse(s.ends_at) <= now).length ?? 0;
+  useEffect(() => {
+    if (ended) reload();
+  }, [ended]);
 
   // #order in the address opens the order; the back button closes it.
   useEffect(() => {
@@ -90,6 +110,13 @@ export default function EventView({ lang, initial, builtAt }: { lang: Lang; init
   const description = tr(event.description, lang) || tr(event.summary, lang);
   const map = mapLink(event, lang);
   const url = () => `${SITE}/${lang}/events/${event.slug}/`;
+  const sales = state === 'open' ? openSales(event, now) : [];
+  const saleOf = (type: { id: string; price: number }) => (state === 'open' ? salePrice(type, event.sales, now) : null);
+  // With sales the numbers are counted here, so they stay right after one ends.
+  const counted = !!event.sales?.length && event.types.length > 0;
+  const current = counted ? event.types.map((x) => saleOf(x)?.price ?? x.price) : [];
+  const prices = counted ? { price_from: Math.min(...current), price_to: Math.max(...current) } : event;
+  const fullFrom = counted ? Math.min(...event.types.map((x) => x.price)) : 0;
 
   const addToCalendar = () => {
     const href = URL.createObjectURL(new Blob([calendarFile(event, lang, url())], { type: 'text/calendar;charset=utf-8' }));
@@ -117,7 +144,7 @@ export default function EventView({ lang, initial, builtAt }: { lang: Lang; init
       <a class="btn big ev-btn ev-cta" href={event.signup_url ?? '#'} target="_blank" rel="noopener">{t.etudeButton}</a>
     ) : (
       <button type="button" class="btn big ev-btn ev-cta" onClick={openOrder}>
-        {event.price_to ? t.order : t.getFree}
+        {prices.price_to ? t.order : t.getFree}
       </button>
     );
 
@@ -132,6 +159,26 @@ export default function EventView({ lang, initial, builtAt }: { lang: Lang; init
           <div class="ev-event-main">
             <h1 class="ev-title" dir="auto">{title}</h1>
             {state !== 'open' && <p class="ev-notice">{t.stateLong[state]}</p>}
+            {sales.length > 0 && (
+              <ul class="ev-sales">
+                {sales.map((s) => {
+                  const end = s.ends_at ? Date.parse(s.ends_at) : 0;
+                  return (
+                    <li key={s.id}>
+                      <p class="ev-sale-head">
+                        <b class="ev-off">{offText(s, t)}</b> <span dir="auto">{tr(s.name, lang) || t.saleWord}</span>
+                      </p>
+                      <p class="ev-sale-terms">{saleTerms(s, event.types, lang, s.ends_at ? dateTime(s.ends_at, lang) : '').join(' · ')}</p>
+                      {end > 0 && end - now < 24 * 3600_000 && (
+                        <p class="ev-sale-clock">
+                          {t.saleEndsIn} <Countdown end={end} from={builtAt} />
+                        </p>
+                      )}
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
             <dl class="ev-facts">
               <div>
                 <dt>{t.when}</dt>
@@ -163,7 +210,7 @@ export default function EventView({ lang, initial, builtAt }: { lang: Lang; init
                           {state === 'open' && type.left !== null && type.left <= 10 && (
                             <em>{type.left > 0 ? t.left(type.left) : t.none}</em>
                           )}
-                          <b>{type.price ? money(type.price) : t.free}</b>
+                          <b><Price was={type.price} value={saleOf(type)?.price ?? type.price} lang={lang} /></b>
                         </li>
                       ))}
                     </ul>
@@ -193,7 +240,15 @@ export default function EventView({ lang, initial, builtAt }: { lang: Lang; init
         <div class="ev-bar">
           <div class="wrap">
             <div class="ev-bar-info">
-              <b>{priceRange(event, lang)}</b>
+              <b>
+                {counted && fullFrom > prices.price_from && (
+                  <>
+                    <span class="ev-sr">{t.priceWas} </span>
+                    <s>{money(fullFrom)}</s> <span class="ev-sr">{t.priceNow} </span>
+                  </>
+                )}
+                {priceRange(prices, lang)}
+              </b>
               <span>{event.source === 'etude' ? t.etudeNote : dateLong(event.starts_at, lang)}</span>
             </div>
             {action}

@@ -5,7 +5,12 @@ import { checkPromo, eventBySlug, orderByToken, staffCreateOrder, staffFindOrder
 import { PAY_METHODS, type Lang } from '../../lib/config';
 import { money, normPhone, seatText, tr, validPhone, validTz } from '../../lib/format';
 import { planSeats } from '../../lib/plan';
+import { serverNow } from '../../lib/clock';
+import { priceOrder, salePrice } from '../../lib/price';
 import type { EventFull, OrderError, OrderView, PayMethod, StaffEvent, TicketType, TicketView } from '../../lib/types';
+import { eventsText } from '../../i18n/events';
+import { useNow } from '../events/data';
+import { limitNotes, minus, moreHint, offText, openSales, Price, saleNames } from '../events/sale';
 import PlanView from '../plan/PlanView';
 import { PrintButton } from '../print/PrintButton';
 import { Sheet, waTickets } from './Desk';
@@ -16,7 +21,6 @@ import { isOffline, within } from './util';
 type Pay = PayMethod | 'later';
 type Promo = { code: string; percent: number | null; amount: number | null };
 type Field = 'name' | 'phone' | 'email' | 'doc' | 'promo' | 'form';
-const round = (n: number) => Math.round(n * 100) / 100;
 const FIELD_OF: Partial<Record<OrderError, Field>> = { name: 'name', phone: 'phone', email: 'email', doc: 'doc', promo_invalid: 'promo', promo_expired: 'promo', promo_used: 'promo' };
 
 interface Props { event: StaffEvent; gate: Gate; t: Texts; lang: Lang; onChanged: () => void; onFind: (phone: string) => void; onAnother: () => void }
@@ -41,6 +45,8 @@ export function NewSale({ event, gate, t, lang, onChanged, onFind, onAnother }: 
   const form = useRef<HTMLFormElement>(null);
   // The same order sent again carries the same id, so a lost answer never sells twice.
   const sent = useRef<{ body: string; id: string } | null>(null);
+  // Draws the sums again the moment a sale ends.
+  useNow(serverNow(), full && full !== 'failed' ? full.sales?.map((s) => s.ends_at) : undefined);
 
   const load = async () => {
     try {
@@ -77,10 +83,21 @@ export function NewSale({ event, gate, t, lang, onChanged, onFind, onAnother }: 
   const chosen = planned.filter((s) => seats.includes(s.key));
   const typeOfSeat = (k: string) => typeById.get(publicSeat.get(k)?.t ?? '');
   const count = entry.reduce((n, x) => n + (qty[x.id] ?? 0), 0) + seats.length;
-  const subtotal = round(entry.reduce((n, x) => n + x.price * (qty[x.id] ?? 0), 0) + seats.reduce((n, k) => n + (typeOfSeat(k)?.price ?? 0), 0));
-  // Rounded in agorot, as the database does it.
-  const discount = !promo ? 0 : promo.percent ? Math.round((Math.round(subtotal * 100) * promo.percent) / 100) / 100 : Math.min(promo.amount ?? 0, subtotal);
-  const total = round(subtotal - discount);
+  // Priced in the database's order: entry tickets by event.types, then the seats as they are sent.
+  const now = serverNow();
+  const tickets = [
+    ...entry.flatMap((x) => Array.from({ length: qty[x.id] ?? 0 }, () => ({ type: x.id, price: x.price }))),
+    ...seats.map((k) => ({ type: typeOfSeat(k)?.id ?? '', price: typeOfSeat(k)?.price ?? 0 })),
+  ];
+  const priced = priceOrder(tickets, full.sales, promo, now);
+  const { discount, total } = priced;
+  const words = eventsText[lang];
+  const hint = moreHint(tickets, full, promo, now, lang);
+  const notes = limitNotes(tickets, priced, full, now, lang);
+  const each = (type: TicketType) => <Price was={type.price} value={salePrice(type, full.sales, now)?.price ?? type.price} lang={lang} />;
+  const nowPrice = (type: TicketType | undefined) => (type ? salePrice(type, full.sales, now)?.price ?? type.price : 0);
+  /** A chosen seat: what it costs in this order. */
+  const seatPrice = (key: string) => priced.lines[tickets.length - seats.length + seats.indexOf(key)]!;
   const free = count > 0 && total === 0;
 
   const tooMany = () => setError({ at: 'form', text: t.tooMany(full.max_per_order) });
@@ -154,7 +171,7 @@ export function NewSale({ event, gate, t, lang, onChanged, onFind, onAnother }: 
       email: email.trim(),
       doc_kind: docKind,
       doc: doc.trim(),
-      ...(promo ? { promo: promo.code } : {}),
+      ...(promo && priced.by !== 'sale' ? { promo: promo.code } : {}),
       items: entry.filter((x) => qty[x.id]).map((x) => ({ type: x.id, qty: qty[x.id]! })),
       seats,
       expect: total,
@@ -189,7 +206,7 @@ export function NewSale({ event, gate, t, lang, onChanged, onFind, onAnother }: 
           <p class="st-label">{seatTypes.length ? t.seatsOnPlan : t.tickets}</p>
           <ul class="st-legend">
             {seatTypes.map((x) => (
-              <li key={x.id}><i style={{ background: x.color }} />{tr(x.name, lang)} · {money(x.price)}</li>
+              <li key={x.id}><i style={{ background: x.color }} />{tr(x.name, lang)} · {each(x)}</li>
             ))}
           </ul>
           <div class="st-plan">
@@ -203,7 +220,7 @@ export function NewSale({ event, gate, t, lang, onChanged, onFind, onAnother }: 
                 const [first] = zoneTypes(z);
                 if (first) add(first, 1);
               }}
-              zoneNote={(z) => (zoneTypes(z)[0] ? money(zoneTypes(z)[0]!.price) : undefined)}
+              zoneNote={(z) => (zoneTypes(z)[0] ? money(nowPrice(zoneTypes(z)[0])) : undefined)}
               pickedZones={pickedZones}
             />
           </div>
@@ -213,7 +230,7 @@ export function NewSale({ event, gate, t, lang, onChanged, onFind, onAnother }: 
               <ul class="st-chips">
                 {chosen.map((s) => (
                   <li key={s.key}>
-                    <button type="button" onClick={() => toggleSeat(s.key)}>{seatText(s, lang)} · {money(typeOfSeat(s.key)?.price ?? 0)} ✕</button>
+                    <button type="button" onClick={() => toggleSeat(s.key)}>{seatText(s, lang)} · <Price was={seatPrice(s.key).price} value={seatPrice(s.key).amount} lang={lang} /> ✕</button>
                   </li>
                 ))}
               </ul>
@@ -229,7 +246,7 @@ export function NewSale({ event, gate, t, lang, onChanged, onFind, onAnother }: 
             <div class="st-qty" key={x.id}>
               <span class="st-log-main">
                 <strong>{tr(x.name, lang)}</strong>
-                <span>{money(x.price)}{x.left !== null && ` · ${t.left(x.left)}`}</span>
+                <span>{each(x)}{x.left !== null && ` · ${t.left(x.left)}`}</span>
               </span>
               <button type="button" aria-label={`− ${tr(x.name, lang)}`} disabled={!qty[x.id]} onClick={() => add(x, -1)}>−</button>
               <output>{qty[x.id] ?? 0}</output>
@@ -270,11 +287,22 @@ export function NewSale({ event, gate, t, lang, onChanged, onFind, onAnother }: 
           <input id="st-promo" class="st-input" dir="ltr" autocomplete="off" autocapitalize="characters" value={code} onInput={(e) => { setCode(e.currentTarget.value.toUpperCase()); setPromo(null); }} />
           <button type="button" class="st-btn st-auto" disabled={busy || !code.trim()} onClick={() => void applyPromo()}>{t.apply}</button>
         </div>
+        {promo && priced.by === 'sale' && <p class="st-help" role="status">{words.saleBetter}</p>}
         {problem('promo')}
       </div>
 
       <div class="st-box">
-        {discount > 0 && <p class="st-line"><span>{t.discount}</span><b dir="ltr">−{money(discount)}</b></p>}
+        {openSales(full, now).map((s) => (
+          <p class="st-help" key={s.id}><bdi>{tr(s.name, lang) || words.saleWord}</bdi>: {offText(s, words)}{s.min_qty > 1 && `, ${words.saleFrom(s.min_qty)}`}</p>
+        ))}
+        {hint && <p class="st-help">{hint}</p>}
+        {notes.map((n) => <p class="st-help" key={n}>{n}</p>)}
+        {discount > 0 && (
+          <>
+            {!!full.sales?.length && <p class="st-line"><span>{words.subtotal}</span><b>{money(priced.subtotal)}</b></p>}
+            <p class="st-line"><span>{priced.by === 'sale' ? <bdi>{saleNames(priced, full.sales, lang)}</bdi> : t.discount}</span><b>{minus(discount)}</b></p>
+          </>
+        )}
         <p class="st-line st-total"><span>{t.total} · {count}</span><b>{money(total)}</b></p>
         {!free && (
           <>

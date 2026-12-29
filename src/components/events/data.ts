@@ -1,6 +1,7 @@
 // Small helpers shared by the islands of this section (browser-safe).
 import { useEffect, useState } from 'preact/hooks';
 import { etudeEvents, ownEvents } from '../../lib/api';
+import { onClock, serverNow } from '../../lib/clock';
 import type { EventCard, SalesState } from '../../lib/types';
 
 const DEFAULT_LENGTH = 4 * 3600_000; // when an event has no end time
@@ -20,16 +21,28 @@ export const toCard = (e: EventCard): EventCard => ({
   source: e.source, id: e.id, slug: e.slug, title: e.title, summary: e.summary, place: e.place, address: e.address,
   starts_at: e.starts_at, ends_at: e.ends_at, poster: e.poster, poster_small: e.poster_small,
   price_from: e.price_from, price_to: e.price_to, state: e.state,
+  ...(e.full_from !== undefined ? { full_from: e.full_from, sale: e.sale } : {}),
 });
 
-/** A clock that starts at the build time (so hydration matches) and then ticks. */
-export function useNow(builtAt: number): number {
+/** A clock that starts at the build time (so hydration matches) and then ticks, also right when a sale ends. */
+export function useNow(builtAt: number, ends: (string | null | undefined)[] = []): number {
   const [now, setNow] = useState(builtAt);
   useEffect(() => {
-    setNow(Date.now());
-    const id = setInterval(() => setNow(Date.now()), 60_000);
-    return () => clearInterval(id);
+    const tick = () => setNow(serverNow());
+    tick();
+    const id = setInterval(tick, 60_000);
+    const off = onClock(tick);
+    return () => {
+      clearInterval(id);
+      off();
+    };
   }, []);
+  const next = Math.min(...ends.map((e) => (e ? Date.parse(e) : Infinity)).filter((at) => at > now));
+  useEffect(() => {
+    if (!Number.isFinite(next)) return;
+    const id = setTimeout(() => setNow(serverNow()), Math.min(Math.max(0, next - serverNow()) + 30, 2 ** 31 - 1));
+    return () => clearTimeout(id);
+  }, [next, now]);
   return now;
 }
 

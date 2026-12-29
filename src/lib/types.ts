@@ -99,9 +99,24 @@ export interface EventCard {
   ends_at: string | null;
   poster: string | null; // full image URL
   poster_small: string | null;
-  price_from: number;
+  price_from: number; // what one ticket costs now, with a running sale
   price_to: number;
+  full_from?: number; // the lowest price without the sale; only from a database that has sales
+  sale?: { name: L10n; off: number; ends_at: string | null } | null; // the best sale for one ticket; off = whole percent, rounded down
   state: SalesState;
+}
+// A sale that runs right now. Counted in price.ts, and in the same way by private.sale_lines() in the database.
+export interface PublicSale {
+  id: string;
+  name: L10n; // may be empty
+  percent: number | null; // exactly one of percent, amount (off one ticket) and price (the new price) is set
+  amount: number | null;
+  price: number | null;
+  types: string[]; // ticket type ids; empty = all
+  min_qty: number; // from this many tickets in the order; 1 = always
+  per_order: number | null; // at most this many tickets of one order at the sale price
+  left: number | null; // tickets left at the sale price; null = no limit; never above 100
+  ends_at: string | null;
 }
 export interface TicketType {
   id: string;
@@ -124,6 +139,7 @@ export interface EventFull extends EventCard {
   pay_note: L10n;
   plan: Plan | null;
   types: TicketType[];
+  sales?: PublicSale[]; // running now, oldest first; missing with an old database
   seats: PublicSeat[];
   signup_url: string | null; // etude events: the button leads here
 }
@@ -181,6 +197,7 @@ export interface OrderView {
   discount: number;
   total: number;
   promo_code: string | null;
+  sale_name?: L10n | null; // the sale that gave the discount
   due: number; // still to pay
   pay_by?: PayMethod | null; // what the buyer chose on the site
   can_cancel: boolean;
@@ -239,6 +256,17 @@ export interface AdminEvent {
   types: { id: string; zone: string | null; kind: 'entry' | 'seat'; name: L10n; price: number; capacity: number | null; color: string; sort: number; sold: number }[];
   sold_seats: string[]; // seat keys with a valid ticket
   stats: { sold: number; paid: number; entered: number; revenue: number; due: number };
+}
+// admin_sales(). Written straight to the table `sales` (without used and saved).
+export interface Sale {
+  id: string; event_id: string | null; // null = all events
+  type_ids: string[]; // empty = all tickets
+  name: L10n; percent: number | null; amount: number | null; price: number | null;
+  starts_at: string | null; ends_at: string | null; // null = at once / no end
+  max_tickets: number | null; min_qty: number; per_order: number | null;
+  active: boolean; note: string; created_at: string;
+  used: number; // valid tickets sold at the sale price
+  saved: number; // how much buyers saved on them
 }
 // save_event(p): AdminEvent without stats / sold_* ; types without id are new;
 // `seats` comes from planSeats(plan) (only for seat zones).

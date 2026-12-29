@@ -160,6 +160,15 @@ form.ad-rename{ flex-direction:row; flex-wrap:wrap; gap:.4rem; }
 .ad-state-on{ border-inline-start-color:var(--ad-green); }
 .ad .ad-actions + .ad-state{ margin-block-start:.75rem; }
 
+/* ---------- Sales ---------- */
+.ad h2.ad-part{ font-size:1.3rem; margin:1.75rem 0 .75rem; padding-block-end:.35rem; border-block-end:2px solid var(--yellow); }
+.ad .ad-head + h2.ad-part{ margin-block-start:0; }
+.ad-when{ display:grid; grid-template-columns:minmax(0,1fr) 8rem; gap:0 .5rem; align-items:start; min-width:0; }
+.ad-short.ad-field{ margin-block-start:0; }
+.ad-more{ margin-block-end:.75rem; }
+.ad-more summary{ cursor:pointer; font-weight:700; padding-block:.6rem; }
+.ad .ad-hint.ad-gap{ margin-block:0 .5rem; }
+
 /* ---------- Seat map with payments ---------- */
 .ad-legend{ display:flex; flex-wrap:wrap; gap:.35rem 1.1rem; align-items:center; font-size:.84rem; }
 .ad-dot{ display:inline-block; width:12px; height:12px; border-radius:50%; margin-inline-end:.2rem; vertical-align:-1px; }

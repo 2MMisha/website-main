@@ -8,7 +8,7 @@ import PlanView from '../plan/PlanView';
 import { excel } from './excel';
 import { METHODS, phoneText, toWall } from './lib';
 import { OrderDetails } from './OrderDetails';
-import { STATUS } from './Events';
+import { STATUS, isPast } from './Events';
 import { Act, Field, Loading, go, toast, useLoad, val } from './ui';
 
 export function EventPage({ id, tab, orderId }: { id: string; tab: string; orderId?: string }) {
@@ -43,6 +43,7 @@ export function EventPage({ id, tab, orderId }: { id: string; tab: string; order
             <a class="ad-btn ad-btn-main" href={`/staff/?admin&e=${id}`}>Продать билет</a>
             <a class="ad-btn" href={`/staff/?admin&scan&e=${id}`}>Сканировать билеты</a>
           </>}
+          {event.status !== 'cancelled' && !isPast(event) && <a class="ad-btn" href={`#/promos/sale/${id}`}>Сделать распродажу</a>}
           <a class="ad-btn" href={`${base}/edit`}>Редактировать</a>
         </div>
       </div>
@@ -213,8 +214,8 @@ export function excelSheets(report: EventReport) {
     },
     {
       name: 'Заказы',
-      head: [['Заказ', 10], ['Заказан', 18], ['Имя', 28], ['Телефон', 16], ['Email', 28], ['Билетов', 9], ['Сумма, ₪', 10], ['Скидка, ₪', 10], ['Промокод', 14], ['К оплате, ₪', 12], ['Откуда', 9], ['Статус', 10], ['Причина отмены', 24]] as [string, number][],
-      rows: report.orders.map((o) => [o.code, when(o.created_at), o.name, phoneText(o.phone), o.email, o.tickets.filter((t) => t.status === 'valid').length, o.total, o.discount, o.promo_code, o.status === 'active' ? o.due : 0, o.source === 'staff' ? 'касса' : 'сайт', o.status === 'active' ? 'действует' : 'отменён', o.cancel_reason]),
+      head: [['Заказ', 10], ['Заказан', 18], ['Имя', 28], ['Телефон', 16], ['Email', 28], ['Билетов', 9], ['Сумма, ₪', 10], ['Скидка, ₪', 10], ['Промокод', 14], ['Распродажа', 18], ['К оплате, ₪', 12], ['Откуда', 9], ['Статус', 10], ['Причина отмены', 24]] as [string, number][],
+      rows: report.orders.map((o) => [o.code, when(o.created_at), o.name, phoneText(o.phone), o.email, o.tickets.filter((t) => t.status === 'valid').length, o.total, o.discount, o.promo_code, o.sale_name ? tr(o.sale_name, 'ru') || 'распродажа' : '', o.status === 'active' ? o.due : 0, o.source === 'staff' ? 'касса' : 'сайт', o.status === 'active' ? 'действует' : 'отменён', o.cancel_reason]),
     },
     {
       name: 'Платежи',
