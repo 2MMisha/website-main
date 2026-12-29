@@ -7,6 +7,7 @@ import type { Gate, LogEntry } from './useGate';
 import { shortCode, useWakeLock } from './util';
 
 type Cam = 'starting' | 'on' | 'denied' | 'failed';
+const inApp = () => navigator.userAgent.includes('2MStaffApp'); // the Android app, see android/
 const SAME_CODE_REST = 2500; // a ticket still held to the camera is not a new scan
 
 export function Scanner({ gate, t, lang, eventId }: { gate: Gate; t: Texts; lang: Lang; eventId: string }) {
@@ -26,6 +27,9 @@ export function Scanner({ gate, t, lang, eventId }: { gate: Gate; t: Texts; lang
     let gone = false;
     setCam('starting');
     setTorch(null);
+    // In the app, read codes with the page's own decoder: WebView's built-in one goes through Google's services,
+    // which can fail or be missing.
+    if (inApp()) QrScanner['_disableBarcodeDetector'] = true;
     const s = new QrScanner(
       video.current,
       ({ data }) => {
@@ -75,8 +79,7 @@ export function Scanner({ gate, t, lang, eventId }: { gate: Gate; t: Texts; lang
   };
 
   const ios = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-  const app = navigator.userAgent.includes('2MStaffApp'); // the Android app, see android/
-  const steps = app ? ([['Android', t.appSteps]] as const) : ([['iPhone', t.iphoneSteps], ['Android', t.androidSteps]] as const);
+  const steps = inApp() ? ([['Android', t.appSteps]] as const) : ([['iPhone', t.iphoneSteps], ['Android', t.androidSteps]] as const);
   const log = gate.log.filter((x) => x.event === eventId);
 
   return (

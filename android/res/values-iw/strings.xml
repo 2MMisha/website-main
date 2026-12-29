@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="offline_title">אין חיבור</string>
+    <string name="offline_text">בדקו את האינטרנט בטלפון ונסו שוב. בלי חיבור אי אפשר לבדוק כרטיסים.</string>
+    <string name="retry">ניסיון נוסף</string>
+    <string name="no_app">אין בטלפון הזה אפליקציה שפותחת את הקישור.</string>
+    <string name="camera_off">אין הרשאה למצלמה. פתחו את הגדרות האפליקציה: הרשאות, מצלמה, אישור.</string>
+    <string name="open_settings">פתיחת ההגדרות</string>
+</resources>

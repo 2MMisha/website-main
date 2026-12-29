@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="black">#0a0a0a</color>
+    <color name="bone">#f3f1ea</color>
+    <color name="yellow">#ffe500</color>
+    <style name="App" parent="@android:style/Theme.Material.NoActionBar">
+        <item name="android:colorPrimary">@color/black</item>
+        <item name="android:colorAccent">@color/yellow</item>
+        <item name="android:statusBarColor">@color/black</item>
+        <item name="android:navigationBarColor">@color/black</item>
+        <item name="android:windowBackground">@color/black</item>
+    </style>
+    <string name="app_name">2M Staff</string>
+    <string name="offline_title">No connection</string>
+    <string name="offline_text">Check the internet on this phone and try again. Tickets cannot be checked without a connection.</string>
+    <string name="retry">Try again</string>
+    <string name="no_app">No app on this phone can open this link.</string>
+    <string name="camera_off">The camera is not allowed. Open the settings of this app: Permissions, Camera, Allow.</string>
+    <string name="open_settings">Open settings</string>
+</resources>
