@@ -13,6 +13,7 @@ import android.net.http.SslError;
 import android.os.Bundle;
 import android.os.SystemClock;
 import android.provider.Settings;
+import android.view.MotionEvent;
 import android.view.View;
 import android.view.WindowManager;
 import android.webkit.JsResult;
@@ -44,7 +45,7 @@ public class MainActivity extends Activity {
     private View offline;
     private boolean failed;
     private PermissionRequest waiting; // the page asked for the camera, the person has not answered yet
-    private long refusedAt = -10_000;
+    private boolean refused; // the camera was refused and nobody has touched the screen since
     private long leftAt;
 
     @Override
@@ -151,7 +152,7 @@ public class MainActivity extends Activity {
                 request.deny();
             } else if (checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) {
                 allow(request);
-            } else if (SystemClock.elapsedRealtime() - refusedAt < 1500) {
+            } else if (refused) {
                 request.deny(); // the scanner makes several tries in a row: ask the person once
             } else {
                 waiting = request;
@@ -207,7 +208,7 @@ public class MainActivity extends Activity {
         boolean ok = results.length > 0 && results[0] == PackageManager.PERMISSION_GRANTED;
         PermissionRequest request = waiting;
         waiting = null;
-        if (!ok) refusedAt = SystemClock.elapsedRealtime();
+        refused = !ok;
         if (request != null) {
             if (ok) allow(request);
             else request.deny();
@@ -241,6 +242,12 @@ public class MainActivity extends Activity {
     public void onWindowFocusChanged(boolean has) {
         super.onWindowFocusChanged(has);
         if (has && web != null) web.requestFocus();
+    }
+
+    @Override
+    public boolean dispatchTouchEvent(MotionEvent e) {
+        refused = false;
+        return super.dispatchTouchEvent(e);
     }
 
     @Override
