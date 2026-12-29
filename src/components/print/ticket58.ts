@@ -270,7 +270,9 @@ export function escpos(pictures: HTMLCanvasElement[]): Uint8Array {
         }
       }
     }
-    // A little paper between tickets, enough after the last one to bring its end past the tear bar (4 lines were 5 to 7 mm short on a PT-210); cut where there is a cutter.
+    // A little paper between tickets, enough after the last one to bring its end past the tear bar; cut where there is a cutter.
+    // Found out on the owner's PT-210: six empty lines were still 5 mm short, so 40 white rows (5 mm) go before them.
+    if (n === pictures.length - 1) out.push(0x1d, 0x76, 0x30, 0, wide & 255, wide >> 8, 40, 0, ...new Array<number>(wide * 40).fill(0));
     out.push(0x1b, 0x64, n < pictures.length - 1 ? 2 : 6, 0x1d, 0x56, 0x42, 0);
   });
   return new Uint8Array(out);
