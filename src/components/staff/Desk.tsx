@@ -5,6 +5,7 @@ import { SITE, type Lang } from '../../lib/config';
 import { money, seatText, tr, waLink } from '../../lib/format';
 import type { PayMethod, StaffEvent, StaffOrder, TicketView } from '../../lib/types';
 import { PrintButton } from '../print/PrintButton';
+import { SAMPLE } from '../print/sample';
 import { NewSale } from './NewSale';
 import { PaySheet } from './PaySheet';
 import { TEXTS, type Texts } from './texts';
@@ -108,6 +109,7 @@ export function Desk({ event, gate, t, lang, onChanged }: { event: StaffEvent; g
         {note && <p class={`st-notice${note.ok ? '' : ' st-notice-bad'}`} role="status">{note.text}</p>}
         {busy && !note && <p class="st-center">{t.searching}</p>}
         {orders && !orders.length && <p class="st-center">{t.nothingFound}</p>}
+        {!orders && !busy && <PrintButton token={SAMPLE} lang={lang} cls="st-btn" btn="st-btn" label={t.printTest} />}
         {orders?.map((o) => <Order key={o.id} o={o} t={t} lang={lang} busy={busy} onPay={setPaying} />)}
       </div>
 

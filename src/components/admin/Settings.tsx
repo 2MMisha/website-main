@@ -5,6 +5,8 @@ import { adminEvents, retryMails } from '../../lib/api';
 import type { L10n } from '../../lib/types';
 import type { Lang } from '../../lib/config';
 import { L10nFields } from './L10nFields';
+import { PrintButton } from '../print/PrintButton';
+import { SAMPLE } from '../print/sample';
 import { METHODS, allRows, run, table } from './lib';
 import { Act, Field, Loading, toast, useGuard, useLoad, val } from './ui';
 
@@ -64,6 +66,11 @@ function SettingsForm({ row, mails, reload }: { row: Row; mails: Mail[]; reload:
             setSaved(JSON.stringify([email, note]));
           }}>Сохранить</Act>
         </div>
+      </section>
+      <section class="ad-card">
+        <h2>Принтер билетов 58 мм</h2>
+        <p>Напечатайте пробный билет, чтобы проверить принтер. Заказ при этом не создаётся, по пробному билету войти нельзя.</p>
+        <div class="ad-actions"><PrintButton token={SAMPLE} lang="ru" cls="ad-btn ad-btn-main" btn="ad-btn" label="Пробная печать" /></div>
       </section>
       <section class="ad-card">
         <h2>Что работает</h2>

@@ -1,5 +1,6 @@
 // Gets the tickets to the printer: a USB cable, Bluetooth, the Android app's own Bluetooth, or the system's print window.
 import { orderByToken } from '../../lib/api';
+import { SAMPLE, sampleOrder } from './sample';
 import { DOTS, escpos, ticketCanvases } from './ticket58';
 
 export type Way = 'usb' | 'bluetooth' | 'window' | 'app';
@@ -122,7 +123,7 @@ export async function printTickets(token: string, only: string | undefined, way:
   if (busy) throw new PrintError('busy');
   busy = true;
   try {
-    const tickets = orderByToken(token).then(async (o) => {
+    const tickets = (token === SAMPLE ? Promise.resolve(sampleOrder) : orderByToken(token)).then(async (o) => {
       const list = o && o.status === 'active' ? await ticketCanvases(o, only) : [];
       if (!list.length) throw new PrintError('data');
       return list;
