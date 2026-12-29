@@ -92,7 +92,7 @@ before(async () => {
 
 const VISITOR = ['public_events', 'public_event', 'check_promo', 'create_order', 'order_by_token', 'find_my_tickets', 'cancel_my_order'];
 const STAFF = ['staff_me', 'staff_events', 'scan_ticket', 'take_payment', 'staff_find_orders', 'staff_create_order', 'admin_events',
-  'admin_event', 'save_event', 'delete_event', 'event_report', 'cancel_tickets', 'reset_entry', 'resend_tickets', 'make_promos'];
+  'admin_event', 'save_event', 'delete_event', 'event_report', 'cancel_tickets', 'reset_entry', 'resend_tickets', 'make_promos', 'retry_mails'];
 
 test('anon reads no table and runs only the visitor functions', async () => {
   const tables = await rows(`select schemaname s, tablename t from pg_tables where schemaname in ('public', 'private', 'vault')`);
@@ -338,10 +338,10 @@ test('pay one ticket, then the rest; scanning', async () => {
   assert.equal((await scan(t1.code)).state, 'used');
   assert.equal((await call('controller', 'take_payment', [o.view.id, [t1.id], 'cash', null])).error, 'already_paid');
   assert.equal((await rows(`select 1 from public.mail_outbox where order_id = $1 and kind = 'paid'`, [o.view.id])).length, 0);
-  p = await call('cashier', 'take_payment', [o.view.id, null, 'card', null]);
+  p = await call('cashier', 'take_payment', [o.view.id, null, 'cheque', null]);
   assert.deepEqual([p.amount, p.scan], [200, null]);
   assert.equal((await rows(`select 1 from public.mail_outbox where order_id = $1 and kind = 'paid'`, [o.view.id])).length, 1);
-  assert.equal((await call('cashier', 'take_payment', [o.view.id, null, 'card', null])).error, 'already_paid');
+  assert.equal((await call('cashier', 'take_payment', [o.view.id, null, 'cheque', null])).error, 'already_paid');
 
   assert.equal((await scan(t2.code, other.id)).state, 'wrong_event');
   assert.equal((await scan(t2.code, other.id)).event_title.ru, 'Концерт');
@@ -554,4 +554,40 @@ test('mail jobs, pings, rebuild and timed jobs', async () => {
   for (const { command } of await rows('select command from cron.job')) await db.exec(command);
   const calls = await rows('select url from net.calls');
   assert.deepEqual(calls.map((c) => c.url), ['https://nzcrrizkbvyettkvzxfv.supabase.co/functions/v1/app/jobs']); // the nightly rebuild mark
+});
+
+test('ways to pay: no cards, the wish of the buyer is kept, a repeated order does not change it', async () => {
+  const ev = await makeEvent({ slug: 'ways' });
+  const o = await buy(ev, { pay_by: 'bit' });
+  assert.equal(o.view.pay_by, 'bit');
+  assert.equal((await buy(ev, {})).view.pay_by, null);
+  assert.equal((await buy(ev, { pay_by: 'card' })).view.pay_by, null);
+  const [found] = await call('cashier', 'staff_find_orders', [ev.id, o.view.code]);
+  assert.equal(found.pay_by, 'bit');
+  await rejects(call('cashier', 'take_payment', [o.view.id, null, 'card', null]), /bad_method/);
+  assert.equal((await call('cashier', 'take_payment', [o.view.id, null, 'cheque', null])).ok, true);
+  const input = order(ev, { pay_by: 'cash', request: '7d1f2f0e-0f0f-4c1c-9b0a-0a0a0a0a0a0a' });
+  const first = await call('anon', 'create_order', [input]);
+  const again = await call('anon', 'create_order', [{ ...input, pay_by: 'transfer' }]);
+  assert.equal(again.token, first.token);
+  assert.equal((await view(first.token)).pay_by, 'cash');
+  assert.deepEqual(Object.keys(first).sort(), ['code', 'ok', 'token']);
+});
+
+test('the admin sends the letters that did not go out', async () => {
+  const ev = await makeEvent({ slug: 'letters' });
+  const o = await buy(ev, {});
+  await db.query(`update public.mail_outbox set status = 'off'`);
+  await db.query(`update public.mail_outbox set status = 'failed', tries = 5, error = 'resend 403 validation_error' where order_id = $1`, [o.view.id]);
+  await rejects(call('cashier', 'retry_mails'), /not_allowed|denied|forbidden/);
+  assert.ok((await call('admin', 'retry_mails')) >= 1);
+  const [m] = await rows(`select status, tries, error from public.mail_outbox where order_id = $1 and kind = 'tickets'`, [o.view.id]);
+  assert.deepEqual(m, { status: 'new', tries: 0, error: null });
+});
+
+test('the payments migration can run again and keeps a text changed by hand', async () => {
+  const sql = readFileSync(new URL('../supabase/migrations/20261229020000_payments_mail.sql', import.meta.url), 'utf8');
+  await db.query(`update public.settings set pay_note = '{"ru":"мой текст"}' where id = 1`);
+  await db.exec(sql);
+  assert.equal((await one('select pay_note from public.settings where id = 1')).pay_note.ru, 'мой текст');
 });

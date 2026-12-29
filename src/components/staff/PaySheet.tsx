@@ -1,10 +1,9 @@
 // Method, then one confirmation with the exact sum. Used at the door and at the desk.
 import { useState } from 'preact/hooks';
+import { PAY_METHODS } from '../../lib/config';
 import { money } from '../../lib/format';
 import type { PayMethod } from '../../lib/types';
 import type { Texts } from './texts';
-
-export const METHODS: PayMethod[] = ['cash', 'bit', 'transfer', 'card'];
 
 export function PaySheet(p: { t: Texts; sum: number; onPay: (m: PayMethod) => void; onBack: () => void }) {
   const { t } = p;
@@ -16,7 +15,7 @@ export function PaySheet(p: { t: Texts; sum: number; onPay: (m: PayMethod) => vo
         <>
           <p class="st-label">{t.chooseMethod}</p>
           <div class="st-grid2">
-            {METHODS.map((m) => (
+            {PAY_METHODS.map((m) => (
               <button type="button" class="st-btn" key={m} onClick={() => setMethod(m)}>{t.method[m]}</button>
             ))}
           </div>

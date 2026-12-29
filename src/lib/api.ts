@@ -98,6 +98,8 @@ export const eventReport = (id: string) => rpc<T.EventReport>('event_report', { 
 export const cancelTickets = (order: string, tickets: string[] | null, refund: T.PayMethod | null, reason: string) =>
   rpc<T.Result<{ refunded: number }, 'refund_method' | 'not_found' | 'entered'>>('cancel_tickets', { p_order: order, p_tickets: tickets, p_refund: refund, p_reason: reason });
 export const resetEntry = (ticket: string) => rpc<null>('reset_entry', { p_ticket: ticket });
+/** Puts every unsent letter of coming events back in the queue; returns how many. */
+export const retryMails = () => rpc<number>('retry_mails');
 export const resendTickets = (order: string) => rpc<T.Result<object, 'no_email' | 'mail_off'>>('resend_tickets', { p_order: order });
 export const makePromos = (p: { count: number; prefix: string; percent: number | null; amount: number | null; event_id: string | null; valid_until: string | null; note: string }) =>
   rpc<string[]>('make_promos', { p });

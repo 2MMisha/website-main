@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { adminEvent, eventReport } from '../../lib/api';
+import { AT_DOOR } from '../../lib/config';
 import { dateTime, money, normPhone, seatText, tr } from '../../lib/format';
 import { planSeats, standingCapacity } from '../../lib/plan';
 import type { AdminEvent, EventReport, PlanSeat, StaffOrder } from '../../lib/types';
@@ -38,6 +39,7 @@ export function EventPage({ id, tab, orderId }: { id: string; tab: string; order
         </div>
         <div class="ad-actions">
           <button type="button" class="ad-btn ad-btn-quiet" onClick={async () => { await data.reload(); toast('Обновлено'); }}>Обновить</button>
+          {event.status === 'published' && <a class="ad-btn ad-btn-main" href={`/staff/?admin&e=${id}`}>Продать билет</a>}
           <a class="ad-btn" href={`${base}/edit`}>Редактировать</a>
         </div>
       </div>
@@ -55,10 +57,11 @@ export function EventPage({ id, tab, orderId }: { id: string; tab: string; order
 }
 
 // ---------- Orders ----------
-type Filter = 'all' | 'unpaid' | 'paid' | 'entered' | 'cancelled';
+type Filter = 'all' | 'unpaid' | 'contact' | 'paid' | 'entered' | 'cancelled';
 const FILTERS: Record<Filter, [string, (o: StaffOrder) => boolean]> = {
   all: ['Все', () => true],
   unpaid: ['Не оплачены', (o) => o.status === 'active' && o.due > 0],
+  contact: ['Связаться для оплаты', (o) => o.status === 'active' && o.due > 0 && !!o.pay_by && !AT_DOOR.includes(o.pay_by)],
   paid: ['Оплачены', (o) => o.status === 'active' && o.due <= 0],
   entered: ['Вошли', (o) => o.tickets.some((t) => t.status === 'valid' && t.entered_at)],
   cancelled: ['Отменённые', (o) => o.status === 'cancelled' || o.tickets.some((t) => t.status === 'cancelled')],
@@ -113,7 +116,7 @@ function Orders({ base, report, view, setView }: { base: string; report: EventRe
                     <td data-label="Телефон" class="ad-nowrap">{phoneText(o.phone)}</td>
                     <td data-label="Билеты"><b>{p.count}</b> <span class="ad-muted">{p.text}</span></td>
                     <td data-label="Сумма" class="ad-r ad-nowrap">{money(o.total)}</td>
-                    <td data-label="Оплата" class="ad-nowrap">{o.status === 'cancelled' ? <span class="ad-muted">отменён</span> : o.due > 0 ? <b class="ad-due">к оплате {money(o.due)}</b> : <span class="ad-ok">оплачен</span>}</td>
+                    <td data-label="Оплата" class="ad-nowrap">{o.status === 'cancelled' ? <span class="ad-muted">отменён</span> : o.due > 0 ? <><b class="ad-due">к оплате {money(o.due)}</b>{o.pay_by && <><br /><span class="ad-muted">{METHODS[o.pay_by].toLowerCase()}{AT_DOOR.includes(o.pay_by) ? ', на входе' : ', связаться'}</span></>}</> : <span class="ad-ok">оплачен</span>}</td>
                     <td data-label="Откуда">{o.source === 'staff' ? 'касса' : 'сайт'}</td>
                     <td data-label="Заказан" class="ad-nowrap">{toWall(o.created_at).date.slice(5).split('-').reverse().join('.')} {toWall(o.created_at).time}</td>
                     <td data-label="Вошли">{valid.filter((t) => t.entered_at).length} из {valid.length}</td>

@@ -1,0 +1,8 @@
+.pr-box { width: min(24rem, calc(100vw - 2rem)); padding: 1.1rem; border: 3px solid var(--yellow); background: var(--black-soft); color: var(--bone); }
+.pr-box[open] { display: flex; flex-direction: column; gap: .6rem; }
+.pr-box::backdrop { background: rgba(0, 0, 0, .8); }
+.pr-box h2 { font-size: 1.2rem; margin: 0; }
+.pr-box p { margin: 0; }
+.pr-box .pr-error { background: #ff8a80; color: var(--black); font-weight: 700; padding: .6rem .75rem; }
+.pr-box .pr-hint { font-size: .85rem; color: var(--bone-dim); }
+.pr-other { background: none; border: 0; color: inherit; text-decoration: underline; min-height: 44px; padding: 0 .5rem; cursor: pointer; font: inherit; font-size: .85rem; }

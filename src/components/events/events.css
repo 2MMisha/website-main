@@ -178,9 +178,13 @@ html:has(dialog.ev-order[open]){ overflow:hidden; }
 .ev-promo input{ flex:1; text-transform:uppercase; }
 .ev-check{ display:flex; gap:.75rem; align-items:flex-start; min-height:44px; cursor:pointer; max-width:36rem; font-size:.95rem; }
 .ev-check input{ flex:none; width:24px; height:24px; margin:0; accent-color:var(--yellow); }
-.ev-pay{ margin-top:1.5rem; border-top:1px solid var(--line); padding-top:1rem; }
-.ev .ev-pay h3{ font-size:1rem; margin-bottom:.5rem; }
-.ev-pay p{ white-space:pre-line; }
+.ev-ways{ flex-wrap:wrap; margin-top:.4rem; max-width:36rem; }
+.ev-ways legend{ font-size:1rem; font-weight:700; color:var(--bone); }
+.ev-ways label{ flex:1 1 40%; }
+.ev-ways p{ width:100%; margin:.6rem 0 0; }
+.ev-pay-rule{ font-weight:700; }
+.ev-pay-rule:empty{ display:none; }
+.ev-pay-note{ font-size:.85rem; white-space:pre-line; }
 @media (max-width:860px){
   .ev-order-grid{ grid-template-columns:minmax(0,1fr); }
   .ev-order-grid .ev-summary{ position:static; }

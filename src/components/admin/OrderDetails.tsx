@@ -1,8 +1,9 @@
 import { useState } from 'preact/hooks';
 import { cancelTickets, pdfUrl, resendTickets, resetEntry, takePayment } from '../../lib/api';
-import { SITE, type Lang } from '../../lib/config';
+import { AT_DOOR, PAY_METHODS, SITE, type Lang } from '../../lib/config';
 import { dateTime, money, seatText, tr, waLink } from '../../lib/format';
 import type { AdminEvent, PayMethod, StaffOrder, TicketView } from '../../lib/types';
+import { PrintButton } from '../print/PrintButton';
 import { METHODS, phoneText, sum } from './lib';
 import { Act, Field, Modal, checked, confirmBox, toast, val } from './ui';
 
@@ -27,7 +28,7 @@ const CANCEL_ERR = { refund_method: 'Укажите, как вернули де�
 export function OrderDetails({ order: o, event, reload, onClose }: { order: StaffOrder; event: AdminEvent; reload: () => Promise<void>; onClose: () => void }) {
   const valid = o.tickets.filter((t) => t.status === 'valid');
   const unpaid = valid.filter((t) => !t.paid);
-  const [method, setMethod] = useState<PayMethod>('cash');
+  const [method, setMethod] = useState<PayMethod>(o.pay_by ?? 'cash');
   const [cancelling, setCancelling] = useState(false);
 
   const pay = async (tickets: TicketView[] | null) => {
@@ -52,6 +53,7 @@ export function OrderDetails({ order: o, event, reload, onClose }: { order: Staf
         </p>
         <p>Сумма {money(o.total)}{o.discount > 0 ? ` (скидка ${money(o.discount)}${o.promo_code ? `, ${o.promo_code}` : ''})` : ''}.{' '}
           {o.status === 'active' && (o.due > 0 ? <b class="ad-due">К оплате {money(o.due)}</b> : <b class="ad-ok">Оплачен</b>)}</p>
+        {o.status === 'active' && o.due > 0 && o.pay_by && <p>Хочет платить: <b>{METHODS[o.pay_by].toLowerCase()}</b>. {AT_DOOR.includes(o.pay_by) ? 'Заплатит на входе.' : <b class="ad-due">Свяжитесь с покупателем для оплаты.</b>}</p>}
         {o.cancel_reason && <p class="ad-muted">Причина отмены: {o.cancel_reason}</p>}
       </div>
 
@@ -59,7 +61,7 @@ export function OrderDetails({ order: o, event, reload, onClose }: { order: Staf
         <div class="ad-pay">
           <Field label="Способ оплаты">
             <select value={method} onChange={(e) => setMethod(val(e) as PayMethod)}>
-              {Object.entries(METHODS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+              {PAY_METHODS.map((k) => <option key={k} value={k}>{METHODS[k]}</option>)}
             </select>
           </Field>
           <Act kind="main" run={() => pay(null)}>Отметить оплату всех: {money(o.due)}</Act>
@@ -83,6 +85,7 @@ export function OrderDetails({ order: o, event, reload, onClose }: { order: Staf
               <div class="ad-actions">
                 {!t.paid && unpaid.length > 1 && <Act run={() => pay([t])}>Оплата {money(t.amount)}</Act>}
                 <a class="ad-btn" href={pdfUrl(o.token, t.id)} target="_blank" rel="noopener noreferrer">PDF</a>
+                {valid.length > 1 && <PrintButton token={o.token} ticket={t.id} lang="ru" cls="ad-btn" btn="ad-btn" label="Печать" />}
                 {t.entered_at && <Act done="Отметка входа снята" run={async () => {
                   if (!(await confirmBox({ title: 'Сбросить отметку входа?', text: `Билет ${t.short} снова сможет пройти один раз. Делайте это, только если отсканировали по ошибке.`, ok: 'Сбросить' }))) return false;
                   await resetEntry(t.id);
@@ -96,6 +99,7 @@ export function OrderDetails({ order: o, event, reload, onClose }: { order: Staf
 
       <div class="ad-actions">
         {valid.length > 0 && <>
+          <PrintButton token={o.token} count={valid.length} lang="ru" cls="ad-btn ad-btn-main" btn="ad-btn" />
           <a class="ad-btn" href={orderWhatsApp(o, event)} target="_blank" rel="noopener noreferrer">Отправить в WhatsApp</a>
           <Act disabled={!o.email} title={o.email ? '' : 'В заказе нет email'} done="Письмо поставлено в отправку" run={async () => {
             const r = await resendTickets(o.id);
@@ -131,7 +135,7 @@ function Cancel({ order: o, reload, done }: { order: StaffOrder; reload: () => P
           <Field label={`Как вернули ${money(back)}`}>
             <select value={refund} onChange={(e) => setRefund(val(e) as PayMethod)}>
               <option value="">Выберите</option>
-              {Object.entries(METHODS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+              {PAY_METHODS.map((k) => <option key={k} value={k}>{METHODS[k]}</option>)}
             </select>
           </Field>
         )}

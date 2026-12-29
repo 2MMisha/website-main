@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import QRCode from 'qrcode';
 import { cancelMyOrder, findMyTickets, orderByToken, pdfUrl } from '../../lib/api';
-import { WHATSAPP, type Lang } from '../../lib/config';
+import { AT_DOOR, WHATSAPP, type Lang } from '../../lib/config';
 import { dateLong, dateTime, money, normPhone, seatText, timeRange, tr, validPhone, waLink } from '../../lib/format';
 import type { FoundOrder, OrderView, TicketView } from '../../lib/types';
 import { eventsText } from '../../i18n/events';
@@ -83,6 +83,7 @@ function Order({ lang, token }: { lang: Lang; token: string }) {
 
   const { event } = order;
   const title = tr(event.title, lang);
+  const payNote = tr(event.pay_note, lang) || t.payDefault;
   const active = order.status === 'active';
   const valid = order.tickets.filter((x) => x.status === 'valid');
   const link = () => `${location.origin}/${lang}/tickets/#${token}`;
@@ -139,7 +140,8 @@ function Order({ lang, token }: { lang: Lang; token: string }) {
         {active && event.status !== 'cancelled' && order.due > 0 && (
           <div class="ev-due">
             <b>{t.toPay(money(order.due))}</b>
-            <p dir="auto"><PhoneText text={tr(event.pay_note, lang) || t.payDefault} /></p>
+            {order.pay_by && <p>{t.payWay[order.pay_by]}. {AT_DOOR.includes(order.pay_by) ? t.payAtDoor : t.payContact}</p>}
+            {(!order.pay_by || payNote !== t.payDefault) && <p dir="auto"><PhoneText text={payNote} /></p>}
             <a class="ev-link" href={waLink(WHATSAPP, `${title}, ${order.code}`)} target="_blank" rel="noopener">{t.writeUs}</a>
           </div>
         )}

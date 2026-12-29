@@ -2,13 +2,13 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import QRCode from 'qrcode';
 import { checkPromo, eventBySlug, orderByToken, staffCreateOrder, staffFindOrders } from '../../lib/api';
-import type { Lang } from '../../lib/config';
+import { PAY_METHODS, type Lang } from '../../lib/config';
 import { money, normPhone, seatText, tr, validPhone, validTz } from '../../lib/format';
 import { planSeats } from '../../lib/plan';
 import type { EventFull, OrderError, OrderView, PayMethod, StaffEvent, TicketType, TicketView } from '../../lib/types';
 import PlanView from '../plan/PlanView';
+import { PrintButton } from '../print/PrintButton';
 import { Sheet, waTickets } from './Desk';
-import { METHODS } from './PaySheet';
 import type { Texts } from './texts';
 import type { Gate } from './useGate';
 import { isOffline, within } from './util';
@@ -280,7 +280,7 @@ export function NewSale({ event, gate, t, lang, onChanged, onFind, onAnother }: 
           <>
             <p class="st-label">{t.payHow}</p>
             <div class="st-grid2">
-              {([...METHODS, 'later'] as Pay[]).map((m) => (
+              {([...PAY_METHODS, 'later'] as Pay[]).map((m) => (
                 <button type="button" key={m} class={`st-btn st-choice${m === 'later' ? ' st-wide' : ''}`} aria-pressed={pay === m} onClick={() => { setPay(m); setError(null); }}>
                   {m === 'later' ? t.payLater : t.method[m]}
                 </button>
@@ -344,6 +344,7 @@ function Done({ token, event, gate, t, lang, onAnother }: { token: string; event
       )}
       {order && (
         <>
+          <PrintButton token={token} count={order.tickets.length} lang={lang} cls="st-btn st-main" btn="st-btn" />
           <a class="st-btn st-wa" href={waTickets({ phone, lang: order.lang, name: order.name, token })} target="_blank" rel="noopener">{t.whatsapp}</a>
           {order.tickets.map((x: TicketView) => (
             <article class="st-ticket" key={x.id}>

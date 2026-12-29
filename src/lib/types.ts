@@ -1,6 +1,6 @@
 // The contract between the database functions, the pages and the edge function.
 // Money is in shekels (number, up to 2 decimals). Times are ISO strings (UTC).
-import type { Lang } from './config';
+import type { Lang, PAY_METHODS } from './config';
 
 export type L10n = Partial<Record<Lang, string>>;
 
@@ -131,6 +131,7 @@ export interface NewOrder {
   items: { type: string; qty: number }[]; // entry tickets
   seats: string[]; // seat keys
   expect: number; // the total the page showed
+  pay_by?: PayMethod; // how the buyer means to pay
   request?: string; // uuid; the same one sent again returns the same order
 }
 export type OrderError =
@@ -171,6 +172,7 @@ export interface OrderView {
   total: number;
   promo_code: string | null;
   due: number; // still to pay
+  pay_by?: PayMethod | null; // what the buyer chose on the site
   can_cancel: boolean;
   event: Pick<EventCard, 'id' | 'slug' | 'title' | 'place' | 'address' | 'starts_at' | 'ends_at' | 'poster' | 'poster_small'> & {
     status: 'draft' | 'published' | 'cancelled';
@@ -191,7 +193,7 @@ export interface FoundOrder {
 
 // ---------- Staff ----------
 export type Role = 'admin' | 'cashier' | 'controller';
-export type PayMethod = 'cash' | 'bit' | 'transfer' | 'card';
+export type PayMethod = (typeof PAY_METHODS)[number];
 export interface StaffMe { user_id: string; name: string; role: Role; phone: string | null; email: string | null }
 export interface StaffEvent {
   id: string; slug: string; title: L10n; starts_at: string; ends_at: string | null;

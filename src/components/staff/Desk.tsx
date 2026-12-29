@@ -4,6 +4,7 @@ import { staffFindOrders, takePayment } from '../../lib/api';
 import { SITE, type Lang } from '../../lib/config';
 import { money, seatText, tr, waLink } from '../../lib/format';
 import type { PayMethod, StaffEvent, StaffOrder, TicketView } from '../../lib/types';
+import { PrintButton } from '../print/PrintButton';
 import { NewSale } from './NewSale';
 import { PaySheet } from './PaySheet';
 import { TEXTS, type Texts } from './texts';
@@ -122,12 +123,14 @@ export function Desk({ event, gate, t, lang, onChanged }: { event: StaffEvent; g
 function Order({ o, t, lang, busy, onPay }: { o: StaffOrder; t: Texts; lang: Lang; busy: boolean; onPay: (p: Paying) => void }) {
   const dead = o.status === 'cancelled';
   const unpaid = o.tickets.filter((x) => x.status === 'valid' && !x.paid);
+  const valid = o.tickets.filter((x) => x.status === 'valid').length;
   return (
     <article class={`st-order${dead ? ' st-dead' : ''}`}>
       <header>
         <strong><bdi>{o.name}</bdi></strong>
         <bdi dir="ltr" class="st-mono">+{o.phone.replace(/^\+/, '')}</bdi>
         <span class="st-mono">{t.order} <bdi dir="ltr">{o.code}</bdi></span>
+        {!dead && o.due > 0 && o.pay_by && <span>{t.wantsToPay(t.method[o.pay_by])}</span>}
         <span class={`st-badge ${dead ? 'st-bad' : o.due > 0 ? 'st-warn' : 'st-ok'}`}>{dead ? t.cancelled : o.due > 0 ? t.due(money(o.due)) : t.paid}</span>
       </header>
       <ul>
@@ -145,6 +148,7 @@ function Order({ o, t, lang, busy, onPay }: { o: StaffOrder; t: Texts; lang: Lan
               {!off && !x.paid && (
                 <button type="button" class="st-mini st-mini-main" disabled={busy} onClick={() => onPay({ order: o, ticket: x, sum: x.amount })}>{t.pay(money(x.amount))}</button>
               )}
+              {!off && valid > 1 && <PrintButton token={o.token} ticket={x.id} lang={lang} cls="st-mini" btn="st-btn" label={t.printOne} />}
             </li>
           );
         })}
@@ -152,6 +156,7 @@ function Order({ o, t, lang, busy, onPay }: { o: StaffOrder; t: Texts; lang: Lan
       {!dead && unpaid.length > 1 && (
         <button type="button" class="st-btn st-main" disabled={busy} onClick={() => onPay({ order: o, ticket: null, sum: o.due })}>{t.payRest(money(o.due))}</button>
       )}
+      {!dead && valid > 0 && <PrintButton token={o.token} count={valid} lang={lang} cls="st-btn" btn="st-btn" />}
       {!dead && <a class="st-btn st-wa" href={waTickets(o)} target="_blank" rel="noopener">{t.whatsapp}</a>}
     </article>
   );

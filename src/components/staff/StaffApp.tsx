@@ -23,6 +23,10 @@ const firstLang = (): Lang => {
   return 'en';
 };
 
+// Opened from the admin panel (/staff/?admin&e=<event>): the admin's own sign-in, straight at the cash desk.
+const asked = new URLSearchParams(location.search);
+const AREA = asked.has('admin') ? 'admin' : 'staff';
+
 type Session = { k: 'loading' } | { k: 'out'; notStaff?: boolean } | { k: 'offline' } | { k: 'in'; me: StaffMe };
 
 export default function StaffApp() {
@@ -42,8 +46,11 @@ export default function StaffApp() {
   const enter = async () => {
     setSession({ k: 'loading' });
     try {
-      const { data } = await within(db('staff').auth.getSession(), 10000);
-      if (!data.session) return setSession({ k: 'out' });
+      const { data } = await within(db(AREA).auth.getSession(), 10000);
+      if (!data.session) {
+        if (AREA === 'admin') return location.replace('/admin/');
+        return setSession({ k: 'out' });
+      }
       const me = await within(staffMe(), 10000);
       if (me) return setSession({ k: 'in', me });
       await db().auth.signOut({ scope: 'local' });
@@ -58,7 +65,7 @@ export default function StaffApp() {
   };
   useEffect(() => {
     void enter();
-    const { data } = db('staff').auth.onAuthStateChange((e) => {
+    const { data } = db(AREA).auth.onAuthStateChange((e) => {
       if (e === 'SIGNED_OUT') setSession((s) => (s.k === 'in' ? { k: 'out' } : s));
     });
     document.addEventListener('pointerdown', unlockSound);
@@ -121,8 +128,8 @@ function Inside({ me, t, lang, langSwitch, onSignOut }: { me: StaffMe; t: Texts;
   const [offline, setOffline] = useState(false);
   const [eventId, setEventId] = useState<string | null>(null);
   const [picking, setPicking] = useState(false);
-  const [tab, setTab] = useState<'scan' | 'desk'>('scan');
-  const [deskSeen, setDeskSeen] = useState(false);
+  const [tab, setTab] = useState<'scan' | 'desk'>(AREA === 'admin' ? 'desk' : 'scan');
+  const [deskSeen, setDeskSeen] = useState(AREA === 'admin');
   const [sound, setSound] = useState(() => load('st-sound', true));
   const chosen = useRef(false);
 
@@ -133,7 +140,7 @@ function Inside({ me, t, lang, langSwitch, onSignOut }: { me: StaffMe; t: Texts;
       setOffline(false);
       if (!chosen.current) {
         chosen.current = true;
-        setEventId(preselect(list));
+        setEventId(list.find((e) => e.id === asked.get('e'))?.id ?? preselect(list));
       }
     } catch {
       setOffline(true);
@@ -170,9 +177,11 @@ function Inside({ me, t, lang, langSwitch, onSignOut }: { me: StaffMe; t: Texts;
               {sound ? <path d="M16 8.5a5 5 0 0 1 0 7M18.5 6a9 9 0 0 1 0 12" /> : <path d="M16 9l6 6M22 9l-6 6" />}
             </svg>
           </button>
-          <button type="button" class="st-icon" aria-label={t.signOut} title={t.signOut} onClick={() => confirm(t.signOutAsk) && onSignOut()}>
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 4H4v16h6M14 8l4 4-4 4M18 12H9" /></svg>
-          </button>
+          {AREA === 'admin' ? <a class="st-link" href="/admin/">{t.toAdmin}</a> : (
+            <button type="button" class="st-icon" aria-label={t.signOut} title={t.signOut} onClick={() => confirm(t.signOutAsk) && onSignOut()}>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 4H4v16h6M14 8l4 4-4 4M18 12H9" /></svg>
+            </button>
+          )}
           {langSwitch}
         </div>
         {event && (

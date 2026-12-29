@@ -1,30 +1,47 @@
 // Settings, and the journal of who did what.
 import { useState } from 'preact/hooks';
 import { dateTime, money, tr } from '../../lib/format';
-import { adminEvents } from '../../lib/api';
+import { adminEvents, retryMails } from '../../lib/api';
 import type { L10n } from '../../lib/types';
 import type { Lang } from '../../lib/config';
 import { L10nFields } from './L10nFields';
 import { METHODS, allRows, run, table } from './lib';
-import { Act, Field, Loading, useGuard, useLoad, val } from './ui';
+import { Act, Field, Loading, toast, useGuard, useLoad, val } from './ui';
 
 interface Row { notify_email: string; pay_note: L10n; mail_ready: boolean; rebuild_ready: boolean }
 
 export function Settings() {
   const data = useLoad(async () => {
-    const [s, failed] = await Promise.all([
+    const [s, mails] = await Promise.all([
       table('settings').select('notify_email,pay_note,mail_ready,rebuild_ready').eq('id', 1).single(),
-      table('mail_outbox').select('id', { count: 'exact', head: true }).eq('status', 'failed'),
+      table('mail_outbox').select('id,kind,recipient,status,error,created_at,sent_at').order('id', { ascending: false }).limit(200),
     ]);
     if (s.error) throw new Error(s.error.message);
-    if (failed.error) throw new Error(failed.error.message);
-    return { row: s.data as Row, failed: failed.count ?? 0 };
+    if (mails.error) throw new Error(mails.error.message);
+    return { row: s.data as Row, mails: mails.data as Mail[] };
   }, []);
   if (!data.data) return <Loading state={data} />;
-  return <SettingsForm {...data.data} />;
+  return <SettingsForm {...data.data} reload={data.reload} />;
 }
 
-function SettingsForm({ row, failed }: { row: Row; failed: number }) {
+interface Mail { id: number; kind: string; recipient: string; status: 'new' | 'sending' | 'sent' | 'failed' | 'off'; error: string | null; created_at: string; sent_at: string | null }
+
+/** What the mail service answered, in words the owner can act on. */
+function mailTrouble(ready: boolean, mails: Mail[]): string {
+  if (!ready) return 'Ключ Resend не подключён. Supabase → Edge Functions → Secrets: добавьте секрет с именем RESEND_API_KEY.';
+  const last = mails[0]?.status === 'sent' ? null : mails.find((m) => m.error)?.error;
+  if (!last) return '';
+  if (/validation_error/.test(last)) return 'Resend не отправляет с адреса @2mmedia.co: домен не подтверждён. Resend → Domains → 2mmedia.co: добавьте показанные там записи в DNS домена и дождитесь слова Verified.';
+  if (/api_key|resend 40[13]/.test(last)) return 'Resend не принимает ключ. Создайте новый: Resend → API Keys, и замените RESEND_API_KEY в Supabase → Edge Functions → Secrets.';
+  if (/429|quota|rate_limit/.test(last)) return 'Закончился лимит писем в Resend. Попробуйте позже или увеличьте тариф.';
+  return `Письмо не ушло. Ответ почтового сервиса: ${last}`;
+}
+const MAIL_KIND: Record<string, string> = { tickets: 'билеты', paid: 'оплата принята', cancelled: 'отмена', owner: 'вам о заказе' };
+const MAIL_STATUS: Record<Mail['status'], string> = { new: 'в очереди', sending: 'отправляется', sent: 'отправлено', failed: 'не ушло', off: 'не отправлялось' };
+
+function SettingsForm({ row, mails, reload }: { row: Row; mails: Mail[]; reload: () => void }) {
+  const trouble = mailTrouble(row.mail_ready, mails);
+  const unsent = mails.filter((m) => m.status === 'failed' || m.status === 'off').length;
   const [email, setEmail] = useState(row.notify_email);
   const [note, setNote] = useState<L10n>(row.pay_note ?? {});
   const [saved, setSaved] = useState(() => JSON.stringify([row.notify_email, row.pay_note ?? {}]));
@@ -50,14 +67,34 @@ function SettingsForm({ row, failed }: { row: Row; failed: number }) {
       </section>
       <section class="ad-card">
         <h2>Что работает</h2>
-        <p class={row.mail_ready ? 'ad-state ad-state-on' : 'ad-state'}>
-          <b>Письма с билетами.</b> {row.mail_ready ? 'Почта настроена: билеты уходят покупателям на email.' : 'Почта ещё не настроена, письма не отправляются. Отправляйте билеты в WhatsApp из заказа.'}
+        <p class={trouble ? 'ad-state' : 'ad-state ad-state-on'}>
+          <b>Письма с билетами.</b> {trouble || 'Почта настроена: билеты уходят покупателям на email.'}
+          {trouble && ' Пока отправляйте билеты в WhatsApp из заказа.'}
         </p>
+        <div class="ad-actions">
+          <Act kind="quiet" run={reload} done="Обновлено">Проверить почту ещё раз</Act>
+          {unsent > 0 && <Act disabled={!row.mail_ready} title={row.mail_ready ? '' : 'Сначала подключите ключ Resend'} run={async () => {
+            const n = await retryMails();
+            toast(n ? `Снова в отправке: ${n}. Обновите через минуту.` : 'Нечего отправлять: эти мероприятия уже прошли или заказы отменены.');
+            reload();
+          }}>Отправить неотправленные ({unsent})</Act>}
+        </div>
+        {mails.length > 0 && (
+          <details class="ad-mails">
+            <summary>Последние письма</summary>
+            <ul class="ad-log">
+              {mails.slice(0, 15).map((m) => (
+                <li key={m.id}>
+                  <time dateTime={m.created_at}>{dateTime(m.created_at, 'ru')}</time>
+                  <span><strong>{MAIL_STATUS[m.status]}</strong>, {MAIL_KIND[m.kind] ?? m.kind}{m.error && m.status !== 'sent' ? `, ответ: ${m.error}` : ''}</span>
+                  <span class="ad-muted">{m.recipient}</span>
+                </li>
+              ))}
+            </ul>
+          </details>
+        )}
         <p class={row.rebuild_ready ? 'ad-state ad-state-on' : 'ad-state'}>
           <b>Обновление сайта.</b> {row.rebuild_ready ? 'Сайт пересобирается сам после изменений в мероприятиях, это занимает несколько минут.' : 'Быстрое обновление ещё не настроено. Новое мероприятие открывается сразу, но превью ссылки в WhatsApp появится в течение часа или двух.'}
-        </p>
-        <p class={failed ? 'ad-state' : 'ad-state ad-state-on'}>
-          <b>Неотправленные письма.</b> {failed ? `Не удалось отправить: ${failed}. Откройте заказ и отправьте билеты ещё раз или в WhatsApp.` : 'Нет.'}
         </p>
       </section>
     </>

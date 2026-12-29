@@ -6,7 +6,8 @@ import type * as T from '../../lib/types';
 export const LANG_NAMES: Record<Lang, string> = { ru: 'RU', en: 'EN', he: 'HE' };
 export const LANG_ORDER: Lang[] = ['ru', 'en', 'he'];
 export const LANG_WORD: Record<Lang, string> = { ru: 'русский', en: 'английский', he: 'иврит' };
-export const METHODS: Record<T.PayMethod, string> = { cash: 'Наличные', bit: 'Bit', transfer: 'Перевод', card: 'Карта' };
+// 'card' is not offered any more, the word stays for payments already in the journal.
+export const METHODS: Record<T.PayMethod | 'card', string> = { cash: 'Наличные', cheque: 'Чек', bit: 'Bit', transfer: 'Перевод', card: 'Карта' };
 export const ROLES: Record<T.Role, string> = { admin: 'Администратор', cashier: 'Кассир', controller: 'Контролёр' };
 
 export const errText = (e: unknown) => {

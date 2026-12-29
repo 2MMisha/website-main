@@ -13,3 +13,6 @@ export const WHATSAPP = '972547798676';
 export const TZ = 'Asia/Jerusalem';
 export const LANGS = ['en', 'ru', 'he'] as const;
 export type Lang = (typeof LANGS)[number];
+/** Cash and cheque only at the entrance; for Bit and transfer we contact the buyer. No cards. */
+export const PAY_METHODS = ['cash', 'cheque', 'bit', 'transfer'] as const;
+export const AT_DOOR: readonly string[] = ['cash', 'cheque'];

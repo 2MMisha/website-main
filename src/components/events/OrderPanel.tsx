@@ -2,15 +2,15 @@
 import { PhoneText } from './PhoneText';
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { checkPromo, createOrder } from '../../lib/api';
-import type { Lang } from '../../lib/config';
+import { AT_DOOR, PAY_METHODS, type Lang } from '../../lib/config';
 import { money, normPhone, seatText, tr, validPhone, validTz, dateTime } from '../../lib/format';
 import { planSeats } from '../../lib/plan';
-import type { EventFull, NewOrder, OrderError, PlanSeat, TicketType } from '../../lib/types';
+import type { EventFull, NewOrder, OrderError, PayMethod, PlanSeat, TicketType } from '../../lib/types';
 import { eventsText } from '../../i18n/events';
 import PlanView from '../plan/PlanView';
 import { stateAt } from './data';
 
-type Field = 'name' | 'phone' | 'email' | 'doc' | 'consent';
+type Field = 'name' | 'phone' | 'email' | 'doc' | 'pay' | 'consent';
 type Promo = { code: string; percent: number | null; amount: number | null };
 type FormError =
   | { code: 'seat_taken'; seats: string }
@@ -24,7 +24,7 @@ export function discountOf(subtotal: number, promo: Promo | null): number {
   return Math.min(agorot, off) / 100;
 }
 
-const emptyForm = { name: '', phone: '', email: '', docKind: 'tz' as 'tz' | 'passport', doc: '', promo: '', consent: false };
+const emptyForm = { name: '', phone: '', email: '', docKind: 'tz' as 'tz' | 'passport', doc: '', promo: '', pay: '' as PayMethod | '', consent: false };
 
 interface Props {
   lang: Lang;
@@ -75,6 +75,8 @@ export default function OrderPanel({ lang, event, open, onClose, reload }: Props
   const subtotal = lines.reduce((sum, l) => sum + Math.round(l.price * 100), 0) / 100;
   const discount = discountOf(subtotal, promo);
   const total = Math.round((subtotal - discount) * 100) / 100;
+  // The usual rules stand next to each way to pay; only an event's own text is shown in full.
+  const payNote = tr(event.pay_note, lang) === t.payDefault ? '' : tr(event.pay_note, lang);
 
   useEffect(() => {
     const el = dialog.current;
@@ -164,6 +166,7 @@ export default function OrderPanel({ lang, event, open, onClose, reload }: Props
     if (!/^[^\s@,;<>"]+@[^\s@,;<>"]+\.[^\s@,;<>"]{2,}$/.test(form.email.trim())) e.email = t.errors.email;
     if (form.docKind === 'tz' ? !validTz(form.doc) : !/^[A-Za-z0-9]{5,20}$/.test(form.doc.replace(/[\s-]/g, '')))
       e.doc = form.docKind === 'tz' ? t.errors.tz : t.errors.passport;
+    if (total > 0 && !form.pay) e.pay = t.errors.pay;
     if (!form.consent) e.consent = t.errors.consent;
     return e;
   };
@@ -247,6 +250,7 @@ export default function OrderPanel({ lang, event, open, onClose, reload }: Props
         doc_kind: form.docKind,
         doc: form.doc.replace(/[\s-]/g, '').toUpperCase(),
         ...(promo ? { promo: promo.code } : {}),
+        ...(total > 0 && form.pay ? { pay_by: form.pay } : {}),
         items: entryTypes.filter((x) => qty[x.id]).map((x) => ({ type: x.id, qty: qty[x.id] })),
         seats: picked,
         expect: total,
@@ -468,17 +472,26 @@ export default function OrderPanel({ lang, event, open, onClose, reload }: Props
                           <span class={promoError ? 'ev-error' : 'ev-ok'} role="status">{promoError || (promo ? t.applied(promo.code) : '')}</span>
                         </div>
                       </div>
+                      {total > 0 && (
+                        <fieldset class="ev-switch ev-ways" aria-describedby="ev-pay-rule">
+                          <legend>{t.payTitle}</legend>
+                          {PAY_METHODS.map((k) => (
+                            <label key={k}>
+                              <input type="radio" name="pay" checked={form.pay === k} aria-invalid={!!errors.pay} onChange={() => set('pay', k)} />
+                              <span>{t.payWay[k]}</span>
+                            </label>
+                          ))}
+                          <p id="ev-pay-rule" class={errors.pay ? 'ev-error' : 'ev-pay-rule'} role="status">
+                            {errors.pay || (form.pay && (AT_DOOR.includes(form.pay) ? t.payAtDoor : t.payContact))}
+                          </p>
+                          {payNote && <p class="ev-pay-note" dir="auto"><PhoneText text={payNote} /></p>}
+                        </fieldset>
+                      )}
                       <label class="ev-check">
                         <input type="checkbox" name="consent" checked={form.consent} onChange={(e) => set('consent', e.currentTarget.checked)} aria-invalid={!!errors.consent} />
                         <span>{t.consent}</span>
                       </label>
                       {errors.consent && <p class="ev-error">{errors.consent}</p>}
-                      {total > 0 && (
-                        <div class="ev-pay">
-                          <h3>{t.payTitle}</h3>
-                          <p dir="auto"><PhoneText text={tr(event.pay_note, lang) || t.payDefault} /></p>
-                        </div>
-                      )}
                     </>
                   )}
                 </div>
