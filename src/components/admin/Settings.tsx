@@ -1,7 +1,7 @@
 // Settings, and the journal of who did what.
 import { useState } from 'preact/hooks';
 import { dateTime, money, tr } from '../../lib/format';
-import { adminEvents, retryMails } from '../../lib/api';
+import { adminEvents, checkMail, retryMails, summaryNow } from '../../lib/api';
 import type { L10n } from '../../lib/types';
 import type { Lang } from '../../lib/config';
 import { L10nFields } from './L10nFields';
@@ -30,7 +30,7 @@ interface Mail { id: number; kind: string; recipient: string; status: 'new' | 's
 
 /** What the mail service answered, in words the owner can act on. */
 function mailTrouble(ready: boolean, mails: Mail[]): string {
-  if (!ready) return 'Ключ Resend не подключён. Supabase → Edge Functions → Secrets: добавьте секрет с именем RESEND_API_KEY.';
+  if (!ready) return 'Ключ Resend не подключён. Supabase → Edge Functions → Secrets: добавьте секрет с именем RESEND_API_KEY. Если он уже есть, нажмите «Проверить почту ещё раз». Не помогло: проверьте имя секрета, оно должно совпадать буква в букву, без пробелов.';
   const last = mails[0]?.status === 'sent' ? null : mails.find((m) => m.error)?.error;
   if (!last) return '';
   if (/validation_error/.test(last)) return 'Resend не отправляет с адреса @2mmedia.co: домен не подтверждён. Resend → Domains → 2mmedia.co: добавьте показанные там записи в DNS домена и дождитесь слова Verified.';
@@ -38,12 +38,12 @@ function mailTrouble(ready: boolean, mails: Mail[]): string {
   if (/429|quota|rate_limit/.test(last)) return 'Закончился лимит писем в Resend. Попробуйте позже или увеличьте тариф.';
   return `Письмо не ушло. Ответ почтового сервиса: ${last}`;
 }
-const MAIL_KIND: Record<string, string> = { tickets: 'билеты', paid: 'оплата принята', cancelled: 'отмена', owner: 'вам о заказе' };
+const MAIL_KIND: Record<string, string> = { tickets: 'билеты', paid: 'оплата принята', cancelled: 'отмена', owner: 'вам о заказе', summary: 'итоги дня' };
 const MAIL_STATUS: Record<Mail['status'], string> = { new: 'в очереди', sending: 'отправляется', sent: 'отправлено', failed: 'не ушло', off: 'не отправлялось' };
 
 function SettingsForm({ row, mails, reload }: { row: Row; mails: Mail[]; reload: () => void }) {
   const trouble = mailTrouble(row.mail_ready, mails);
-  const unsent = mails.filter((m) => m.status === 'failed' || m.status === 'off').length;
+  const unsent = mails.filter((m) => (m.status === 'failed' || m.status === 'off') && (m.kind === 'tickets' || m.kind === 'paid')).length;
   const [email, setEmail] = useState(row.notify_email);
   const [note, setNote] = useState<L10n>(row.pay_note ?? {});
   const [saved, setSaved] = useState(() => JSON.stringify([row.notify_email, row.pay_note ?? {}]));
@@ -55,7 +55,7 @@ function SettingsForm({ row, mails, reload }: { row: Row; mails: Mail[]; reload:
     <>
       <div class="ad-head"><h1>Настройки</h1></div>
       <section class="ad-card">
-        <Field label="Email, на который сообщать о новых заказах" error={error} hint="Пусто — не сообщать."><input type="email" value={email} onInput={(e) => setEmail(val(e))} /></Field>
+        <Field label="Email для итогов дня" error={error} hint="Одно письмо в день, в 23:00, если были продажи или оплаты. Пусто: не присылать."><input type="email" value={email} onInput={(e) => setEmail(val(e))} /></Field>
         <h3>Как оплатить (общий текст для всех мероприятий)</h3>
         <L10nFields lang={lang} onLang={setLang} onChange={(_, v) => setNote(v)} fields={[{ key: 'note', label: 'Как оплатить', value: note, rows: 4 }]} />
         <div class="ad-actions">
@@ -79,7 +79,12 @@ function SettingsForm({ row, mails, reload }: { row: Row; mails: Mail[]; reload:
           {trouble && ' Пока отправляйте билеты в WhatsApp из заказа.'}
         </p>
         <div class="ad-actions">
-          <Act kind="quiet" run={reload} done="Обновлено">Проверить почту ещё раз</Act>
+          <Act run={async () => { await checkMail(); reload(); }} done="Проверено">Проверить почту ещё раз</Act>
+          <Act kind="quiet" disabled={!row.mail_ready} title={row.mail_ready ? '' : 'Сначала подключите ключ Resend'} run={async () => {
+            const r = await summaryNow();
+            toast(r.ok ? 'Письмо с итогами отправляется. Через минуту проверьте почту и папку «Спам».' : 'Сначала укажите выше email для итогов дня и сохраните.');
+            if (r.ok) setTimeout(reload, 6000);
+          }}>Прислать итоги сейчас</Act>
           {unsent > 0 && <Act disabled={!row.mail_ready} title={row.mail_ready ? '' : 'Сначала подключите ключ Resend'} run={async () => {
             const n = await retryMails();
             toast(n ? `Снова в отправке: ${n}. Обновите через минуту.` : 'Нечего отправлять: эти мероприятия уже прошли или заказы отменены.');

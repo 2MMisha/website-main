@@ -38,4 +38,4 @@ end $$;
 create schema cron;
 create table cron.job (name text primary key, schedule text, command text);
 create function cron.schedule(n text, s text, c text) returns bigint
-language sql as $$ insert into cron.job values (n, s, c); select 1::bigint $$;
+language sql as $$ insert into cron.job values (n, s, c) on conflict (name) do update set schedule = s, command = c; select 1::bigint $$;

@@ -100,6 +100,12 @@ export const cancelTickets = (order: string, tickets: string[] | null, refund: T
 export const resetEntry = (ticket: string) => rpc<null>('reset_entry', { p_ticket: ticket });
 /** Puts every unsent letter of coming events back in the queue; returns how many. */
 export const retryMails = () => rpc<number>('retry_mails');
+/** Asks the mail service itself, not the note it left last time: it writes down which keys it has. */
+export async function checkMail(): Promise<void> {
+  await fetch(`${APP_FN}/jobs`, { method: 'POST' });
+  await new Promise((r) => setTimeout(r, 2500));
+}
+export const summaryNow = () => rpc<T.Result<object, 'no_email'>>('summary_now');
 export const resendTickets = (order: string) => rpc<T.Result<object, 'no_email' | 'mail_off'>>('resend_tickets', { p_order: order });
 export const makePromos = (p: { count: number; prefix: string; percent: number | null; amount: number | null; event_id: string | null; valid_until: string | null; note: string }) =>
   rpc<string[]>('make_promos', { p });

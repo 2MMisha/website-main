@@ -92,7 +92,7 @@ before(async () => {
 
 const VISITOR = ['public_events', 'public_event', 'check_promo', 'create_order', 'order_by_token', 'find_my_tickets', 'cancel_my_order'];
 const STAFF = ['staff_me', 'staff_events', 'scan_ticket', 'take_payment', 'staff_find_orders', 'staff_create_order', 'admin_events',
-  'admin_event', 'save_event', 'delete_event', 'event_report', 'cancel_tickets', 'reset_entry', 'resend_tickets', 'make_promos', 'retry_mails'];
+  'admin_event', 'save_event', 'delete_event', 'event_report', 'cancel_tickets', 'reset_entry', 'resend_tickets', 'make_promos', 'retry_mails', 'summary_now'];
 
 test('anon reads no table and runs only the visitor functions', async () => {
   const tables = await rows(`select schemaname s, tablename t from pg_tables where schemaname in ('public', 'private', 'vault')`);
@@ -522,11 +522,13 @@ test('mail jobs, pings, rebuild and timed jobs', async () => {
   await db.query('delete from net.broken');
   const jobs = await call('service', 'jobs_take', [10]);
   assert.deepEqual(jobs.map((j) => [j.kind, j.recipient, j.order_token, j.tries]),
-    [['tickets', 'buyer@example.com', o.token, 1], ['owner', 'owner@test.il', o.token, 1]]);
+    [['tickets', 'buyer@example.com', o.token, 1]]); // the owner gets one letter a day, not one per order
   assert.deepEqual(await call('service', 'jobs_take', [10]), []);
   await call('service', 'jobs_done', [jobs[0].id, true, null]);
-  await call('service', 'jobs_off', [jobs[1].id]);
-  assert.deepEqual((await rows('select status from public.mail_outbox where order_id = $1 order by id', [o.view.id])).map((r) => r.status), ['sent', 'off']);
+  assert.deepEqual((await rows('select status from public.mail_outbox where order_id = $1 order by id', [o.view.id])).map((r) => r.status), ['sent']);
+  const [c] = await rows(`insert into public.mail_outbox (kind, order_id, recipient) values ('paid', $1, 'x@y.il') returning id`, [o.view.id]);
+  await call('service', 'jobs_off', [c.id]);
+  assert.equal((await one('select status from public.mail_outbox where id = $1', [c.id])).status, 'off');
 
   assert.equal((await call('admin', 'resend_tickets', [o.view.id])).error, 'mail_off');
   await call('service', 'set_ready', [true, null]);
@@ -590,4 +592,46 @@ test('the payments migration can run again and keeps a text changed by hand', as
   await db.query(`update public.settings set pay_note = '{"ru":"мой текст"}' where id = 1`);
   await db.exec(sql);
   assert.equal((await one('select pay_note from public.settings where id = 1')).pay_note.ru, 'мой текст');
+});
+
+test('one letter a day with the results, only when something was sold', async () => {
+  await db.query(`update public.mail_outbox set status = 'sent'`);
+  await db.query(`update public.settings set notify_email = 'owner@test.il' where id = 1`);
+  await db.query('update private.day_summary set till = now()'); // what the other tests sold is over
+  const letters = () => rows(`select data from public.mail_outbox where kind = 'summary' order by id`);
+  const night = async (day) => db.query(`select private.daily_summary((((now() at time zone 'Asia/Jerusalem')::date + $1::int) + time '23:01') at time zone 'Asia/Jerusalem')`, [day]);
+  await db.query(`select private.daily_summary((((now() at time zone 'Asia/Jerusalem')::date + 1) + time '22:01') at time zone 'Asia/Jerusalem')`);
+  await night(1);
+  assert.equal((await letters()).length, 0); // 22:00 is too early, and a day without sales is quiet
+
+  await db.query('update private.day_summary set till = now()');
+  const ev = await makeEvent({ slug: 'summary' });
+  const a = await buy(ev, { pay_by: 'bit', items: [{ type: ev.types[0].id, qty: 2 }], expect: 200 });
+  const b = await buy(ev, { pay_by: 'cash' });
+  const c = await buy(ev, { pay_by: 'transfer' });
+  await call('cashier', 'take_payment', [b.view.id, null, 'cash', null]);
+  await call('anon', 'cancel_my_order', [c.token]);
+  await db.query(`update public.mail_outbox set status = 'sent'`);
+  await night(2);
+  await night(2);
+  assert.equal((await letters()).length, 1);
+  const [job, none] = await call('service', 'jobs_take', [10]);
+  assert.equal(none, undefined);
+  assert.deepEqual([job.kind, job.recipient, job.order_token], ['summary', 'owner@test.il', null]);
+  const s = job.summary;
+  assert.deepEqual(s.events.map((e) => [e.title.ru, e.tickets, e.amount, e.total]), [['Концерт', 3, 300, 3]]);
+  assert.deepEqual([s.money, s.cancelled], [[{ method: 'cash', amount: 100 }], 1]);
+  assert.deepEqual(s.waiting.filter((w) => w.phone === a.input.phone || w.phone.endsWith(a.input.phone.slice(1))).map((w) => [w.name, w.due, w.pay_by]), [['Иван Петров', 200, 'bit']]);
+  await call('service', 'jobs_done', [job.id, true, null]);
+  await night(3); // nothing new since
+  assert.equal((await letters()).length, 1);
+
+  await rejects(call('cashier', 'summary_now'), /forbidden/);
+  await rejects(call('anon', 'summary_now'), /denied/);
+  await db.query('update private.day_summary set till = null');
+  assert.deepEqual(await call('admin', 'summary_now'), { ok: true });
+  assert.equal((await call('service', 'jobs_take', [10]))[0].kind, 'summary');
+  await db.query(`update public.settings set notify_email = '' where id = 1`);
+  assert.equal((await call('admin', 'summary_now')).error, 'no_email');
+  await db.exec(readFileSync(new URL('../supabase/migrations/20261229030000_daily_summary.sql', import.meta.url), 'utf8')); // can run again
 });
