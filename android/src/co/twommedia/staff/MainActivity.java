@@ -7,6 +7,7 @@ import android.content.ActivityNotFoundException;
 import android.content.DialogInterface;
 import android.content.Intent;
 import android.content.pm.PackageManager;
+import android.graphics.Bitmap;
 import android.net.Uri;
 import android.net.http.SslError;
 import android.os.Bundle;
@@ -111,6 +112,7 @@ public class MainActivity extends Activity {
             if (failed) return;
             offline.setVisibility(View.GONE);
             web.setVisibility(View.VISIBLE);
+            web.requestFocus();
         }
 
         @Override
@@ -155,6 +157,12 @@ public class MainActivity extends Activity {
                 waiting = request;
                 requestPermissions(new String[] {Manifest.permission.CAMERA}, CAMERA);
             }
+        }
+
+        /** Nothing in place of WebView's own grey "play" picture while the camera starts. */
+        @Override
+        public Bitmap getDefaultVideoPoster() {
+            return Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888);
         }
 
         @Override
@@ -226,6 +234,13 @@ public class MainActivity extends Activity {
         web.onResume();
         if (leftAt > 0 && SystemClock.elapsedRealtime() - leftAt > STALE) load();
         leftAt = 0;
+    }
+
+    /** WebView gives the camera only to a page in focus. Without this the scanner waits until someone touches the screen. */
+    @Override
+    public void onWindowFocusChanged(boolean has) {
+        super.onWindowFocusChanged(has);
+        if (has && web != null) web.requestFocus();
     }
 
     @Override
