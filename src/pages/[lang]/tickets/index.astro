@@ -1,0 +1,12 @@
+---
+import Base from '../../../layouts/Base.astro';
+import Tickets from '../../../components/events/Tickets';
+import { eventsText } from '../../../i18n/events';
+import { langPaths, type Lang } from '../../../i18n';
+export const getStaticPaths = langPaths;
+const { lang } = Astro.props as { lang: Lang };
+const t = eventsText[lang];
+---
+<Base lang={lang} path="tickets/" current="events" title={t.myTitle} description={t.findText} marquee={false} noindex>
+  <Tickets client:load lang={lang} />
+</Base>

@@ -1,0 +1,69 @@
+---
+import Base from '../../layouts/Base.astro';
+import CtaBand from '../../components/site/CtaBand.astro';
+import UpcomingEvents from '../../components/events/UpcomingEvents.astro';
+import { langPaths, texts, type Lang } from '../../i18n';
+export const getStaticPaths = langPaths;
+const { lang } = Astro.props as { lang: Lang };
+const t = texts(lang);
+const services = [
+  [t.service1, t.service1Text], [t.service2, t.service2Text], [t.service3, t.service3Text],
+  [t.service4, t.service4Text], [t.service5, t.service5Text], [t.service6, t.service6Text],
+];
+const cards = [
+  { slug: 'rising-star-manager', tag: t.rsmTag, name: 'Rising Star Manager', text: t.rsmText },
+  { slug: '2m-photo', tag: t.photoTag, name: '2M Photo', text: t.photoText },
+  { slug: 'coming-soon', tag: t.soonTag, name: t.comingSoon, text: t.soonText },
+];
+---
+<Base lang={lang} path="" current="home" title="2M Media — Creative Agency" description={t.siteDescription}>
+  <section class="hero">
+    <div class="wrap">
+      <span class="eyebrow">2M Media</span>
+      <h1>{t.heroLine1}<br><span class="outline">{t.heroLine2}</span></h1>
+      <p class="lede">{t.heroLede}</p>
+      <a class="btn big" href={`/${lang}/contact.html`}>{t.startProject}</a>
+    </div>
+  </section>
+
+  <section id="services">
+    <div class="wrap">
+      <div class="section-head">
+        <div><span class="eyebrow">{t.services}</span><h2>{t.servicesTitle}</h2></div>
+      </div>
+    </div>
+    <div class="wrap" style="padding-inline:0;">
+      <div class="services-grid wrap">
+        {services.map(([name, text], i) => (
+          <div class="service-card">
+            <span class="tag">{String(i + 1).padStart(2, '0')}</span>
+            <h3>{name}</h3>
+            <p>{text}</p>
+          </div>
+        ))}
+      </div>
+    </div>
+  </section>
+
+  <section id="products">
+    <div class="wrap">
+      <div class="section-head">
+        <div><span class="eyebrow">{t.products}</span><h2>{t.productsTitle}</h2></div>
+      </div>
+      <div class="products-grid">
+        {cards.map((c) => (
+          <div class="product-card">
+            <span class="tag">{c.tag}</span>
+            <h3>{c.name}</h3>
+            <p>{c.text}</p>
+            <a class="btn outline" href={`/${lang}/products/${c.slug}.html`}>{t.viewProduct}</a>
+          </div>
+        ))}
+      </div>
+    </div>
+  </section>
+
+  <UpcomingEvents lang={lang} />
+
+  <CtaBand lang={lang} />
+</Base>

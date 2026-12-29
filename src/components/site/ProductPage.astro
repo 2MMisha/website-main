@@ -1,0 +1,30 @@
+---
+import Base from '../../layouts/Base.astro';
+import Gallery from './Gallery.astro';
+import CtaBand from './CtaBand.astro';
+import { texts, type Lang } from '../../i18n';
+
+interface Props {
+  lang: Lang;
+  slug: string;
+  name: string;
+  tag: string;
+  text: string;
+  title?: string;
+  visit?: { href: string; label: string };
+}
+const { lang, slug, name, tag, text, title = `${name} — 2M Media`, visit } = Astro.props;
+---
+<Base lang={lang} path={`products/${slug}.html`} title={title} description={text}>
+  <slot />
+  <section class="hero" style="padding-block-end:0;">
+    <div class="wrap">
+      <span class="eyebrow product-accent">{tag}</span>
+      <h1>{name}</h1>
+      <p class="lede">{text}</p>
+      {visit ? <a class="btn big product-accent-bg" style="color:#0a0a0a;" href={visit.href} target="_blank" rel="noopener">{visit.label}</a> : <span class="eyebrow">{texts(lang).ctaEyebrow}</span>}
+    </div>
+  </section>
+  <Gallery />
+  <CtaBand lang={lang} />
+</Base>

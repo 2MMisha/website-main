@@ -1,0 +1,14 @@
+---
+import Base from '../../../layouts/Base.astro';
+import Gallery from '../../../components/events/Gallery';
+import { buildCards } from '../../../components/events/build';
+import { eventsText } from '../../../i18n/events';
+import { langPaths, type Lang } from '../../../i18n';
+export const getStaticPaths = langPaths;
+const { lang } = Astro.props as { lang: Lang };
+const t = eventsText[lang];
+const cards = await buildCards();
+---
+<Base lang={lang} path="events/" current="events" title={t.pageTitle} description={t.pageDescription} marquee={false}>
+  <Gallery client:load lang={lang} initial={cards} builtAt={Date.now()} />
+</Base>

@@ -1,0 +1,6 @@
+---
+import { LANGS, type Lang } from '../../i18n';
+interface Props { lang: Lang; path: string; class?: string; style?: string }
+const { lang, path, class: extra, style } = Astro.props;
+---
+<div class:list={['lang-switch', extra]} style={style}>{LANGS.map((l) => <a href={`/${l}/${path}`} aria-current={l === lang ? 'true' : 'false'}>{l}</a>)}</div>

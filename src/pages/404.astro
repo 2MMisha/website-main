@@ -1,0 +1,25 @@
+---
+// GitHub Pages shows this for every unknown address. An event published after the
+// last build also lands here; EventFallback draws it and hides #nf.
+import Base from '../layouts/Base.astro';
+import EventFallback from '../components/events/EventFallback';
+---
+<Base lang="en" path="" title="404 — 2M Media" description="Page not found · Страница не найдена · הדף לא נמצא" noindex>
+  <EventFallback client:only="preact" />
+  <div id="nf">
+    <section class="hero">
+      <div class="wrap">
+        <span class="eyebrow">404</span>
+        <h1>Page not found</h1>
+        <p class="lede">This page doesn’t exist or has moved.</p>
+        <p class="lede" lang="ru">Такой страницы нет, или её перенесли.</p>
+        <p class="lede" lang="he" dir="rtl" style="margin-inline:0;text-align:end;">הדף לא קיים או שהועבר.</p>
+        <p style="display:flex;flex-wrap:wrap;gap:1rem;max-width:none;margin-top:2rem;">
+          <a class="btn big" href="/en/">Home →</a>
+          <a class="btn big outline" href="/ru/" lang="ru">На главную →</a>
+          <a class="btn big outline" href="/he/" lang="he" dir="rtl">לדף הבית ←</a>
+        </p>
+      </div>
+    </section>
+  </div>
+</Base>

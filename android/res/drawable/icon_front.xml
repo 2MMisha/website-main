@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The 2M mark, same shapes as public/assets/img/logo.svg. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+    <group android:scaleX="0.24227" android:scaleY="0.24227" android:translateX="-12.383" android:translateY="4.576">
+        <group android:translateX="149.3" android:translateY="272.3">
+            <path android:fillColor="#0a0a0a" android:pathData="M 46.4 -116.4 C 32.2 -116.4 19.3 -112.9 7.6 -105.9 L 12.3 -76.2 C 16.8 -78.7 22.1 -81.1 28.1 -83.2 C 34.2 -85.3 39.9 -86.4 45.2 -86.4 C 50.4 -86.4 54.5 -85.6 57.5 -84 C 60.4 -82.4 61.9 -80.0 61.9 -76.8 C 61.9 -74.0 60.7 -71.2 58.4 -68.4 C 56.0 -65.7 52.4 -62.2 47.6 -58.1 C 45.5 -56.5 43.9 -55.2 43 -54.2 L 5.0 -21.3 L 5.0 0 L 95.9 0 L 93.4 -28.7 L 56.9 -28.7 L 65.1 -35.8 C 75.2 -44.2 82.6 -51.9 87.3 -58.8 C 92.1 -65.7 94.5 -73.1 94.5 -81.0 C 94.5 -93.2 90.2 -102.1 81.7 -107.8 C 73.2 -113.5 61.4 -116.4 46.4 -116.4 Z M 46.4 -116.4" />
+        </group>
+        <group android:translateX="249.2" android:translateY="272.3">
+            <path android:fillColor="#0a0a0a" android:pathData="M 107.9 0 L 144.5 0 L 144.5 -136.6 L 120.2 -136.6 L 82.4 -84.6 L 41.2 -136.6 L 16.1 -136.6 L 16.1 0 L 52.7 0 L 52.7 -66.1 L 74.8 -39.2 L 89.4 -41.2 L 107.9 -66.1 Z M 107.9 0" />
+        </group>
+        <group android:translateX="366.4" android:translateY="166.9">
+            <path android:fillColor="#ffe500" android:pathData="M 0 17.5 L 0 21.6 L 21.5 21.6 L 21.5 19.1 L 11.6 12.5 L 21.5 5.3 L 21.5 2.7 L 0 2.7 L 0 6.8 L 13.1 6.8 L 6.5 11.9 L 6.7 13.5 L 12.4 17.5 Z M 0 17.5" />
+        </group>
+        <group android:translateX="366.4" android:translateY="191.2">
+            <path android:fillColor="#ffe500" android:pathData="M 3.2 6.8 L 9.2 6.8 L 9.2 14.4 L 12.5 13.8 L 12.5 6.8 L 18.3 6.8 L 18.3 16.1 L 21.5 15.5 L 21.5 2.7 L 0 2.7 L 0 17.7 L 3.2 17.1 Z M 3.2 6.8" />
+        </group>
+        <group android:translateX="366.4" android:translateY="209.6">
+            <path android:fillColor="#ffe500" android:pathData="M 0 10.8 C 0.0 14 1.0 16.4 2.9 18.1 C 4.8 19.9 7.5 20.7 10.9 20.7 C 13.0 20.7 14.8 20.4 16.4 19.6 C 18 18.9 19.2 17.8 20.1 16.3 C 21.0 14.8 21.5 13.0 21.5 10.8 L 21.5 2.7 L 0 2.7 Z M 18.0 11 C 18.0 12.9 17.4 14.2 16.2 15.1 C 14.9 16.0 13.2 16.5 10.9 16.5 C 8.3 16.5 6.4 16.0 5.2 15.0 C 4.0 14.0 3.4 12.6 3.4 10.8 L 3.4 6.8 L 18.0 6.8 Z M 18.0 11" />
+        </group>
+        <group android:translateX="366.4" android:translateY="231.4">
+            <path android:fillColor="#ffe500" android:pathData="M 21.5 2.7 L 0 2.7 L 0 6.8 L 21.5 6.8 Z M 21.5 2.7" />
+        </group>
+        <group android:translateX="366.4" android:translateY="240.9">
+            <path android:fillColor="#ffe500" android:pathData="M 0 4.4 L 5.1 6.3 L 5.1 14.5 L -0.3 16.4 L 0.2 20.5 L 21.5 12.2 L 21.5 8.7 L 0 0.3 Z M 15.9 10.3 L 8.4 13.2 L 8.4 7.5 Z M 15.9 10.3" />
+        </group>
+    </group>
+</vector>

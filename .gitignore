@@ -1,0 +1,11 @@
+node_modules/
+dist/
+.astro/
+.DS_Store
+.env*
+
+# Android signing keys and builds never go into this public repository
+*.jks
+*.keystore
+*.apk
+*.idsig

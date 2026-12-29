@@ -1,27 +1,53 @@
 # 2M Media — website
 
-Static, multilingual (EN / RU / HE) site for 2M Media, built for GitHub Pages.
+The site of 2M Media at **2mmedia.co**: a multilingual (EN / RU / HE) Astro 7 static site with an
+events and tickets system on top of Supabase. Hosted on GitHub Pages.
+
+This repository is **public**: no secrets, no customer data, no PINs in it.
+
+## Work on it
+
+Needs Node 22.12 or newer.
+
+```sh
+npm ci
+npm run dev      # local site with live reload
+npm run build    # the finished site in dist/
+npm run preview  # look at dist/
+npm run check    # type check
+npm test         # tests
+```
+
+## Where things are
+
+- Texts of the public pages: `src/i18n/site.json`, one block per language. A change there changes
+  every page that uses the text.
+- Shared head, header, marquee and footer: `src/layouts/Base.astro`, `src/components/site/`.
+- Pages: `src/pages/`. `[lang]/about.astro` becomes `/ru/about.html`; `index.astro` becomes `/ru/`.
+  `/` sends the visitor to the browser's language (English otherwise).
+- Styles, scripts, images: `public/assets/`. The domain is in `public/CNAME`.
+- Events, tickets, admin and door staff: see [docs/events.md](docs/events.md). Event texts are typed
+  in the admin, not in this repository.
 
 ## Deploying
 
-1. Create a new GitHub repo (e.g. `2mmedia-site`) and push everything in this folder to it (commit `index.html`, `CNAME`, `robots.txt`, `sitemap.xml`, `en/`, `ru/`, `he/`, `assets/` at the repo root).
-2. In the repo: **Settings → Pages** → set source to the branch you pushed (usually `main`) and folder `/ (root)`.
-3. Custom domain: it's already wired for **2mmedia.co** via the `CNAME` file. In your domain's DNS settings, add:
-   - Either an `A` record pointing `@` to GitHub Pages' IPs (185.199.108.153, .109.153, .110.153, .111.153), or a `CNAME` record for `www` pointing to `<yourusername>.github.io`.
-   - See GitHub's official guide: Settings → Pages → "custom domain" section will show the exact records needed once you type in 2mmedia.co.
-4. Once DNS propagates, GitHub will auto-issue an HTTPS certificate for the domain.
+GitHub Actions (`.github/workflows/deploy.yml`) builds and publishes on every push to `main`, once an
+hour (so event pages and the sitemap follow the database) and by hand from the Actions tab.
 
-## Structure
+In the repository: **Settings → Pages → Source** must be **GitHub Actions** (not "Deploy from a
+branch"). The custom domain 2mmedia.co is set there; its DNS records point at GitHub Pages (see
+GitHub's guide on custom domains).
 
-- `/index.html` — detects browser language (en/ru/he) and redirects; falls back to English.
-- `/en/`, `/ru/`, `/he/` — full page sets per language (home, about, contact, products/).
-- `/assets/` — shared CSS, JS.
-- `sitemap.xml`, `robots.txt` — SEO.
+## Still needs your input
 
-## Still needs your input before launch
-
-- **Logo**: currently a text "2M Media" wordmark. Swap in your real logo file when ready (update the `.logo` markup in each page, or better, extract it into a shared include if you add a build step).
-- **Photos**: all images are free placeholder photos from Lorem Picsum (picsum.photos), captioned as such. Swap in real photography whenever you have it — just replace the `<img src>` and drop the caption.
-- **Translations**: RU and HE copy is a solid working translation, not professional/certified — worth a native-speaker pass before launch, especially for the RU/HE service descriptions.
-- **Coming Soon product**: has no name or link yet — update `products/coming-soon.html` in each language folder once decided.
-- **Formsubmit**: the contact form posts to `https://formsubmit.co/2mmedia.il@gmail.com`. The first submission will trigger a confirmation email from Formsubmit to activate it — check that inbox after your first test submission.
+- **Photos**: the images on the About and product pages are one placeholder
+  (`public/assets/img/placeholder.jpeg`) captioned "Placeholder image". Replace them in
+  `src/components/site/Gallery.astro` when real photography is ready.
+- **About page**: the story text is still "Your story will be here." (`aboutStory` in `site.json`).
+- **Translations**: RU and HE copy is a solid working translation, not professionally certified;
+  worth a native-speaker pass, especially for the service descriptions.
+- **Coming Soon product**: has no name or link yet (`src/pages/[lang]/products/coming-soon.astro`,
+  `src/components/site/products.ts`).
+- **Formsubmit**: the contact form (`src/pages/[lang]/contact.astro`) posts to formsubmit.co. The
+  first submission triggers a confirmation email from Formsubmit to activate it; check that inbox
+  after the first test.

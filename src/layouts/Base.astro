@@ -1,0 +1,69 @@
+---
+// The shared frame of every public page: head, header, marquee, footer, main.js.
+import Header from '../components/site/Header.astro';
+import Marquee from '../components/site/Marquee.astro';
+import Footer from '../components/site/Footer.astro';
+import { SITE } from '../lib/config';
+import { dir, LANGS, type Lang } from '../i18n';
+
+interface Props {
+  lang: Lang;
+  /** Path after the language: '', 'about.html', 'events/', 'events/<slug>/'. */
+  path: string;
+  title: string;
+  description: string;
+  current?: 'home' | 'about' | 'contact' | 'events';
+  /** Absolute URL for og:image. */
+  image?: string;
+  noindex?: boolean;
+  marquee?: boolean;
+  jsonLd?: object;
+}
+
+const { lang, path, title, description, current, image, noindex = false, marquee = true, jsonLd } = Astro.props;
+const url = (l: Lang) => `${SITE}/${l}/${path}`;
+// The 404 page has no address of its own.
+const notFound = /^\/404(\.html|\/)?$/.test(Astro.url.pathname);
+const locales: Record<Lang, string> = { en: 'en_US', ru: 'ru_RU', he: 'he_IL' };
+---
+<!DOCTYPE html>
+<html lang={lang} dir={dir(lang)}>
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>{title}</title>
+<meta name="description" content={description}>
+{noindex && <meta name="robots" content="noindex">}
+{!notFound && (
+  <Fragment>
+    <link rel="canonical" href={url(lang)}>
+    {LANGS.map((l) => <link rel="alternate" hreflang={l} href={url(l)}>)}
+    <link rel="alternate" hreflang="x-default" href={url('en')}>
+    <meta property="og:url" content={url(lang)}>
+  </Fragment>
+)}
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="2M Media">
+<meta property="og:title" content={title}>
+<meta property="og:description" content={description}>
+<meta property="og:locale" content={locales[lang]}>
+{LANGS.filter((l) => l !== lang).map((l) => <meta property="og:locale:alternate" content={locales[l]}>)}
+{image && <meta property="og:image" content={image}>}
+<meta name="twitter:card" content={image ? 'summary_large_image' : 'summary'}>
+<meta name="twitter:title" content={title}>
+<meta name="twitter:description" content={description}>
+{image && <meta name="twitter:image" content={image}>}
+<link rel="icon" href="/assets/img/favicon.ico" sizes="any">
+<link rel="stylesheet" href="/assets/css/style.css">
+{jsonLd && <script is:inline type="application/ld+json" set:html={JSON.stringify(jsonLd).replace(/</g, '\\u003c')} />}
+<slot name="head" />
+</head>
+<body>
+
+<Header lang={lang} path={path} current={current} />
+{marquee && <Marquee lang={lang} />}
+<slot />
+<Footer lang={lang} />
+<script is:inline src="/assets/js/main.js"></script>
+</body>
+</html>

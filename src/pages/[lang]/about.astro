@@ -1,0 +1,26 @@
+---
+import Base from '../../layouts/Base.astro';
+import Gallery from '../../components/site/Gallery.astro';
+import CtaBand from '../../components/site/CtaBand.astro';
+import { langPaths, texts, type Lang } from '../../i18n';
+export const getStaticPaths = langPaths;
+const { lang } = Astro.props as { lang: Lang };
+const t = texts(lang);
+---
+<Base lang={lang} path="about.html" current="about" title={t.aboutPageTitle} description={t.siteDescription}>
+  <section class="hero" style="padding-block-end:0;">
+    <div class="wrap">
+      <span class="eyebrow">{t.about}</span>
+      <h1>{t.aboutTitle}</h1>
+    </div>
+  </section>
+  <section>
+    <div class="wrap">
+      <div class="about-story">
+        <p class="lede" style="margin-inline:auto;">{t.aboutStory}</p>
+      </div>
+    </div>
+  </section>
+  <Gallery />
+  <CtaBand lang={lang} />
+</Base>

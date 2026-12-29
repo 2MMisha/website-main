@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="offline_title">Нет связи</string>
+    <string name="offline_text">Проверьте интернет на телефоне и попробуйте ещё раз. Без связи билеты проверить нельзя.</string>
+    <string name="retry">Попробовать ещё раз</string>
+    <string name="no_app">На этом телефоне нет приложения для такой ссылки.</string>
+    <string name="camera_off">Камера не разрешена. Откройте настройки приложения: Разрешения, Камера, Разрешить.</string>
+    <string name="open_settings">Открыть настройки</string>
+</resources>

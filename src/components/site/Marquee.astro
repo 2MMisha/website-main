@@ -1,0 +1,9 @@
+---
+import { texts, type Lang } from '../../i18n';
+interface Props { lang: Lang }
+const t = texts(Astro.props.lang);
+const items = [t.marquee1, t.marquee2, t.marquee3, t.marquee4, t.marquee5, t.marquee6];
+---
+<div class="marquee">
+  <div class="marquee-track">{[0, 1].map(() => items.map((m, i) => <Fragment>{i > 0 && ' '}<span>{m}</span></Fragment>))}</div>
+</div>
