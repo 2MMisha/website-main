@@ -5,6 +5,7 @@
 import { env, later, log, type Order, rpc } from './shared.ts';
 import { ticketsPdf } from './pdf.ts';
 import { mailJobs } from './mail.ts';
+import { pushJobs } from './push.ts';
 import { staff } from './staff.ts';
 
 function cors(req: Request): Record<string, string> {
@@ -58,9 +59,14 @@ async function rebuild(): Promise<void> {
 }
 
 async function jobs(): Promise<void> {
-  await rpc('set_ready', { p_mail: !!env('RESEND_API_KEY'), p_rebuild: !!env('GITHUB_TOKEN_SITE') }).catch((e) => log('set_ready', e));
+  const ready = { p_mail: !!env('RESEND_API_KEY'), p_rebuild: !!env('GITHUB_TOKEN_SITE') };
+  // A database that does not know push yet takes only two arguments.
+  await rpc('set_ready', { ...ready, p_push: !!env('ONESIGNAL_API_KEY') })
+    .catch(() => rpc('set_ready', ready))
+    .catch((e) => log('set_ready', e));
   // The rebuild first: it is quick and must not wait behind a long queue of letters.
   await rebuild().catch((e) => log('rebuild', e));
+  await pushJobs().catch((e) => log('push', e));
   await mailJobs().catch((e) => log('mail', e));
 }
 

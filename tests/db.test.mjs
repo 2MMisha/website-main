@@ -92,7 +92,7 @@ before(async () => {
 
 const VISITOR = ['public_events', 'public_event', 'check_promo', 'create_order', 'order_by_token', 'find_my_tickets', 'cancel_my_order'];
 const STAFF = ['staff_me', 'staff_events', 'scan_ticket', 'take_payment', 'staff_find_orders', 'staff_create_order', 'admin_events',
-  'admin_event', 'save_event', 'delete_event', 'event_report', 'cancel_tickets', 'reset_entry', 'resend_tickets', 'make_promos', 'retry_mails', 'summary_now'];
+  'admin_event', 'save_event', 'delete_event', 'event_report', 'cancel_tickets', 'reset_entry', 'resend_tickets', 'make_promos', 'retry_mails', 'push_now'];
 
 test('anon reads no table and runs only the visitor functions', async () => {
   const tables = await rows(`select schemaname s, tablename t from pg_tables where schemaname in ('public', 'private', 'vault')`);
@@ -115,7 +115,7 @@ test('anon reads no table and runs only the visitor functions', async () => {
 });
 
 test('the edge function may run everything it calls', async () => {
-  const src = ['index', 'mail', 'staff'].map((f) => readFileSync(new URL(`../supabase/functions/app/${f}.ts`, import.meta.url), 'utf8')).join('');
+  const src = ['index', 'mail', 'staff', 'push'].map((f) => readFileSync(new URL(`../supabase/functions/app/${f}.ts`, import.meta.url), 'utf8')).join('');
   const used = [...new Set([...src.matchAll(/rpc(?:<.*>)?\('(\w+)'/g)].map((m) => m[1]))];
   assert.ok(used.length > 10 && used.includes('order_by_token'), used.join());
   for (const f of used) {
@@ -515,14 +515,13 @@ test('the last admin stays; setup links work once', async () => {
 
 test('mail jobs, pings, rebuild and timed jobs', async () => {
   await db.query(`update public.mail_outbox set status = 'sent'`);
-  await db.query(`update public.settings set notify_email = 'owner@test.il' where id = 1`);
   const ev = await makeEvent();
   await db.query('insert into net.broken values (true)');
   const o = await buy(ev); // a dead network never fails an order
   await db.query('delete from net.broken');
   const jobs = await call('service', 'jobs_take', [10]);
   assert.deepEqual(jobs.map((j) => [j.kind, j.recipient, j.order_token, j.tries]),
-    [['tickets', 'buyer@example.com', o.token, 1]]); // the owner gets one letter a day, not one per order
+    [['tickets', 'buyer@example.com', o.token, 1]]); // no letter to the owner
   assert.deepEqual(await call('service', 'jobs_take', [10]), []);
   await call('service', 'jobs_done', [jobs[0].id, true, null]);
   assert.deepEqual((await rows('select status from public.mail_outbox where order_id = $1 order by id', [o.view.id])).map((r) => r.status), ['sent']);
@@ -594,44 +593,186 @@ test('the payments migration can run again and keeps a text changed by hand', as
   assert.equal((await one('select pay_note from public.settings where id = 1')).pay_note.ru, 'мой текст');
 });
 
-test('one letter a day with the results, only when something was sold', async () => {
-  await db.query(`update public.mail_outbox set status = 'sent'`);
-  await db.query(`update public.settings set notify_email = 'owner@test.il' where id = 1`);
-  await db.query('update private.day_summary set till = now()'); // what the other tests sold is over
-  const letters = () => rows(`select data from public.mail_outbox where kind = 'summary' order by id`);
-  const night = async (day) => db.query(`select private.daily_summary((((now() at time zone 'Asia/Jerusalem')::date + $1::int) + time '23:01') at time zone 'Asia/Jerusalem')`, [day]);
-  await db.query(`select private.daily_summary((((now() at time zone 'Asia/Jerusalem')::date + 1) + time '22:01') at time zone 'Asia/Jerusalem')`);
-  await night(1);
-  assert.equal((await letters()).length, 0); // 22:00 is too early, and a day without sales is quiet
+const APP = '0f8b1c2d-1111-4222-8333-944455556666';
+const PUSH_SQL = '20261229130000_push.sql';
+/** 23:01 Israel time, so many days from today. */
+const night = (day, time = '23:01') => db.query(
+  `select private.daily_summary((((now() at time zone 'Asia/Jerusalem')::date + $1::int) + $2::time) at time zone 'Asia/Jerusalem')`, [day, time]);
+const israel = async (day, time) => (await one(
+  `select (((now() at time zone 'Asia/Jerusalem')::date + $1::int) + $2::time) at time zone 'Asia/Jerusalem' t`, [day, time])).t.toISOString();
+const pushes = () => rows('select * from public.push_outbox order by id');
+const setApp = (id) => db.query('update public.settings set push_app_id = $1 where id = 1', [id]);
 
-  await db.query('update private.day_summary set till = now()');
-  const ev = await makeEvent({ slug: 'summary' });
-  const a = await buy(ev, { pay_by: 'bit', items: [{ type: ev.types[0].id, qty: 2 }], expect: 200 });
-  const b = await buy(ev, { pay_by: 'cash' });
-  const c = await buy(ev, { pay_by: 'transfer' });
-  await call('cashier', 'take_payment', [b.view.id, null, 'cash', null]);
-  await call('anon', 'cancel_my_order', [c.token]);
-  await db.query(`update public.mail_outbox set status = 'sent'`);
-  await night(2);
-  await night(2);
-  assert.equal((await letters()).length, 1);
-  const [job, none] = await call('service', 'jobs_take', [10]);
-  assert.equal(none, undefined);
-  assert.deepEqual([job.kind, job.recipient, job.order_token], ['summary', 'owner@test.il', null]);
-  const s = job.summary;
-  assert.deepEqual(s.events.map((e) => [e.title.ru, e.tickets, e.amount, e.total]), [['Концерт', 3, 300, 3]]);
-  assert.deepEqual([s.money, s.cancelled], [[{ method: 'cash', amount: 100 }], 1]);
-  assert.deepEqual(s.waiting.filter((w) => w.phone === a.input.phone || w.phone.endsWith(a.input.phone.slice(1))).map((w) => [w.name, w.due, w.pay_by]), [['Иван Петров', 200, 'bit']]);
-  await call('service', 'jobs_done', [job.id, true, null]);
-  await night(3); // nothing new since
-  assert.equal((await letters()).length, 1);
-
-  await rejects(call('cashier', 'summary_now'), /forbidden/);
-  await rejects(call('anon', 'summary_now'), /denied/);
+test('one push a day with the results, also without sales, only when an event is ahead', async () => {
+  await db.query('delete from public.push_outbox');
+  await setApp(APP);
+  // Far ahead, where no event of another test is.
   await db.query('update private.day_summary set till = null');
-  assert.deepEqual(await call('admin', 'summary_now'), { ok: true });
-  assert.equal((await call('service', 'jobs_take', [10]))[0].kind, 'summary');
-  await db.query(`update public.settings set notify_email = '' where id = 1`);
-  assert.equal((await call('admin', 'summary_now')).error, 'no_email');
-  await db.exec(readFileSync(new URL('../supabase/migrations/20261229030000_daily_summary.sql', import.meta.url), 'utf8')); // can run again
+  await night(1000);
+  await makeEvent({ slug: 'push-draft', status: 'draft', starts_at: at(1100) });
+  const gone = await makeEvent({ slug: 'push-gone', starts_at: at(1100) });
+  await db.query(`update public.events set status = 'cancelled' where id = $1`, [gone.id]);
+  await night(1001);
+  assert.equal((await pushes()).length, 0, 'no upcoming published event');
+  await makeEvent({ slug: 'push-far', title: { ru: 'Дальний' }, starts_at: at(1100) });
+  await night(1002, '22:01');
+  assert.equal((await pushes()).length, 0, '22:00 is too early');
+  await db.query('delete from net.calls');
+  await night(1002);
+  await night(1002);
+  assert.equal((await pushes()).length, 1, 'one a night, also without sales');
+  assert.equal((await rows('select * from net.calls')).length, 1, 'the edge function is woken');
+  await db.query('delete from net.calls');
+  await db.exec('select private.tick()');
+  assert.equal((await rows('select * from net.calls')).length, 1, 'the tick sees a waiting push');
+  const [quiet] = await call('service', 'push_take', [10]);
+  const far = quiet.summary.events.find((e) => e.title.ru === 'Дальний');
+  assert.deepEqual([far.tickets, far.amount, far.total], [0, 0, 0]);
+  assert.deepEqual([quiet.summary.money, quiet.summary.cancelled], [[], 0]);
+  await call('service', 'push_done', [quiet.id, true, null]);
+  assert.equal((await pushes())[0].status, 'sent');
+  assert.equal((await rows(`select 1 from public.mail_outbox where kind = 'summary' and status <> 'off'`)).length, 0);
+
+  await setApp('');
+  await night(1003);
+  assert.equal((await pushes()).length, 1, 'nothing without an app id');
+  assert.equal((await call('admin', 'push_now')).error, 'no_app');
+  await setApp(APP);
+});
+
+test('the numbers of the day', async () => {
+  await db.query('delete from public.push_outbox');
+  await setApp(APP);
+  await db.query('update private.day_summary set till = now()'); // what the other tests sold is over
+  const tonight = await makeEvent({ slug: 'push-tonight', title: { ru: 'Вечер' }, starts_at: await israel(3, '20:00') });
+  const later = await makeEvent({ slug: 'push-later', title: { ru: 'Позже' }, starts_at: at(60) });
+  await night(2);
+  await db.query('update private.day_summary set till = now()');
+  const [from, to] = [(await one('select till from private.day_summary')).till, await israel(2, '23:00')];
+  const sum = async (till = to) => (await one('select private.summary_json($1, $2) s', [from, till])).s;
+  const after = await israel(3, '23:00'); // the event of tonight has begun
+  const waiting = async () => [(await sum()).waiting, (await sum(after)).waiting];
+  const before = await waiting();
+
+  const two = (ev) => ({ items: [{ type: ev.types[0].id, qty: 2 }], expect: 200 });
+  await buy(tonight, { pay_by: 'bit', ...two(tonight) });
+  const b = await buy(tonight, { pay_by: 'cash' });
+  const c = await buy(tonight, { pay_by: 'transfer' });
+  const d = await buy(tonight, {});
+  await buy(later, { pay_by: 'bit', ...two(later) });
+  await buy(later, { pay_by: 'cash' });
+  await call('cashier', 'take_payment', [b.view.id, null, 'cash', null]);
+  await call('cashier', 'take_payment', [d.view.id, null, 'bit', null]);
+  await call('admin', 'cancel_tickets', [d.view.id, null, 'bit', '']); // paid and given back: no sum
+  await call('anon', 'cancel_my_order', [c.token]);
+
+  // Bit and transfer orders still due, of events that start after the span: two now, one once tonight's began.
+  assert.deepEqual(await waiting(), [before[0] + 2, before[1] + 1]);
+  await db.query('delete from public.push_outbox');
+  await db.query('update private.day_summary set till = now()');
+  await night(3); // the evening of the event, after it began
+  const [job] = await call('service', 'push_take', [10]);
+  const mine = (s) => s.events.filter((e) => ['Вечер', 'Позже'].includes(e.title.ru)).map((e) => [e.title.ru, e.tickets, e.amount, e.total]);
+  assert.deepEqual(mine(job.summary), [['Вечер', 0, 0, 3], ['Позже', 0, 0, 3]]);
+  const s = await sum(); // the span with the sales
+  assert.deepEqual(mine(s), [['Вечер', 3, 300, 3], ['Позже', 3, 300, 3]]);
+  assert.deepEqual([s.money, s.cancelled], [[{ method: 'cash', amount: 100 }], 2]);
+  const starts = s.events.map((e) => Date.parse(e.starts_at));
+  assert.deepEqual(starts, [...starts].sort((x, y) => x - y));
+  const text = JSON.stringify([s, job]);
+  for (const secret of ['Иван', 'Петров', b.input.phone.slice(1), 'buyer@example.com', 'phone', '"name"']) assert.ok(!text.includes(secret), secret);
+  await call('service', 'push_done', [job.id, true, null]);
+  await night(4);
+  const [next] = await call('service', 'push_take', [10]);
+  assert.deepEqual(mine(next.summary), [['Позже', 0, 0, 3]]); // yesterday's event is gone
+  await call('service', 'push_off', [next.id]);
+  assert.equal((await pushes()).at(-1).status, 'off');
+});
+
+test('push: who gets it, who may do what, retries, settings', async () => {
+  await db.query('delete from public.push_outbox');
+  await setApp(APP);
+  await db.query('update private.day_summary set till = null');
+  await call('service', 'staff_upsert', [U.admin2, 'Second', 'admin', null, 'admin2@test.il']);
+  await db.query('update public.staff set active = false where user_id = $1', [U.admin2]);
+  assert.deepEqual(await call('admin', 'push_now'), { ok: true });
+  assert.equal((await one('select till from private.day_summary')).till, null);
+  let [j] = await call('service', 'push_take', [10]);
+  const { data } = (await pushes())[0];
+  assert.equal(Date.parse(data.to) - Date.parse(data.from), DAY);
+  assert.deepEqual([j.app_id, j.tries], [APP, 1]);
+  assert.match(j.key, /^[0-9a-f-]{36}$/);
+  const admins = (await rows(`select user_id from public.staff where role = 'admin' and active order by user_id`)).map((r) => r.user_id);
+  assert.deepEqual(j.to, admins);
+  assert.ok(j.to.includes(U.admin) && !j.to.includes(U.admin2) && !j.to.includes(U.cashier));
+  assert.deepEqual(await call('service', 'push_take', [10]), []);
+  await db.query(`update public.push_outbox set taken_at = now() - interval '6 minutes'`); // stuck
+  [j] = await call('service', 'push_take', [10]);
+  assert.equal(j.tries, 2);
+  await call('service', 'push_done', [j.id, false, 'boom']);
+  for (let i = 3; i <= 5; i++) {
+    [j] = await call('service', 'push_take', [10]);
+    assert.equal(j.tries, i);
+    await call('service', 'push_done', [j.id, false, 'boom']);
+  }
+  assert.deepEqual(await call('service', 'push_take', [10]), []);
+  assert.deepEqual([(await pushes())[0].status, (await pushes())[0].error], ['failed', 'boom']);
+
+  await rejects(call('cashier', 'push_now'), /forbidden/);
+  await rejects(call('anon', 'push_now'), /denied/);
+  await rejects(call('service', 'push_now'), /denied/);
+  for (const who of ['admin', 'cashier', 'anon']) {
+    await rejects(call(who, 'push_take', [10]), /denied/);
+    await rejects(call(who, 'push_done', [j.id, true, null]), /denied/);
+    await rejects(call(who, 'push_off', [j.id]), /denied/);
+    await rejects(call(who, 'set_ready', [true, true, true]), /denied/);
+  }
+  const as = (who, sql) => run(who === 'anon' ? 'anon' : 'authenticated', U[who], null, sql);
+  assert.equal((await as('admin', 'select id from public.push_outbox')).rows.length, 1);
+  assert.equal((await as('cashier', 'select id from public.push_outbox')).rows.length, 0);
+  await rejects(as('anon', 'select id from public.push_outbox'), /permission denied/);
+  await rejects(as('admin', `insert into public.push_outbox (data) values ('{}')`), /permission denied/);
+  await rejects(as('admin', `update public.push_outbox set status = 'new'`), /permission denied/);
+  await rejects(as('admin', 'delete from public.push_outbox'), /permission denied/);
+
+  await as('admin', `update public.settings set push_app_id = '', pay_note = pay_note where id = 1`);
+  await as('admin', `update public.settings set push_app_id = '${APP}' where id = 1`);
+  for (const bad of ['abc', APP.toUpperCase(), `${APP} `]) {
+    await rejects(as('admin', `update public.settings set push_app_id = '${bad}' where id = 1`), /settings_push_app_id_check/);
+  }
+  await rejects(as('admin', 'update public.settings set push_ready = true where id = 1'), /permission denied/);
+  await as('cashier', `update public.settings set push_app_id = '' where id = 1`); // no row for a cashier
+  assert.equal((await one('select push_app_id from public.settings')).push_app_id, APP);
+
+  const flags = () => one('select mail_ready m, rebuild_ready r, push_ready p from public.settings');
+  const named = (args) => run('service_role', null, null, `select public.set_ready(${args})`);
+  await named('p_mail => true, p_rebuild => false, p_push => true');
+  assert.deepEqual(await flags(), { m: true, r: false, p: true });
+  await named('p_mail => false, p_rebuild => true'); // the call with two arguments
+  assert.deepEqual(await flags(), { m: false, r: true, p: true });
+  await named('p_mail => null, p_rebuild => null, p_push => false');
+  assert.deepEqual(await flags(), { m: false, r: true, p: false });
+});
+
+test('the push migration runs twice over the older ones, keeps the app id and every letter row', async () => {
+  const main = db;
+  db = new PGlite({ extensions: { pgcrypto } });
+  try {
+    await db.exec(readFileSync(new URL('./stubs.sql', import.meta.url), 'utf8'));
+    const dir = new URL('../supabase/migrations/', import.meta.url);
+    const load = (f) => db.exec(readFileSync(new URL(f, dir), 'utf8').replace(/create extension if not exists pg_(net|cron);/g, ''));
+    for (const f of readdirSync(dir).sort()) if (f.endsWith('.sql') && f < PUSH_SQL) await load(f);
+    await db.exec(`insert into public.mail_outbox (kind, recipient, data) values ('summary', 'o@test.il', '{}');
+      insert into public.mail_outbox (kind, recipient, data, status) values ('summary', 'o@test.il', '{}', 'sent')`);
+    await load(PUSH_SQL);
+    await setApp(APP);
+    await load(PUSH_SQL);
+    assert.equal((await one('select push_app_id from public.settings')).push_app_id, APP);
+    assert.deepEqual((await rows('select status from public.mail_outbox order by id')).map((r) => r.status), ['off', 'sent']);
+    assert.equal((await rows(`select 1 from information_schema.columns where table_name = 'settings' and column_name = 'notify_email'`)).length, 0);
+    assert.deepEqual(await rows(`select proname, pronargs from pg_proc where proname in ('set_ready', 'summary_now')`), [{ proname: 'set_ready', pronargs: 3 }]);
+  } finally {
+    await db.close();
+    db = main;
+  }
 });

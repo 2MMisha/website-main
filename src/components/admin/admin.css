@@ -158,6 +158,7 @@ form.ad-rename{ flex-direction:row; flex-wrap:wrap; gap:.4rem; }
 .ad-codes{ max-height:14rem; overflow:auto; margin:0; }
 .ad-state{ border-inline-start:3px solid var(--ad-orange); padding-inline-start:.75rem; }
 .ad-state-on{ border-inline-start-color:var(--ad-green); }
+.ad .ad-actions + .ad-state{ margin-block-start:.75rem; }
 
 /* ---------- Seat map with payments ---------- */
 .ad-legend{ display:flex; flex-wrap:wrap; gap:.35rem 1.1rem; align-items:center; font-size:.84rem; }

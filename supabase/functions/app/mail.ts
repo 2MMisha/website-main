@@ -1,6 +1,6 @@
 // Letters through Resend and the outbox worker.
 import { encodeBase64 } from '@std/encoding/base64';
-import { env, Fail, type L10n, type Lang, log, money, type Order, pick, rpc, SITE, type Ticket, when } from './shared.ts';
+import { env, Fail, type Lang, log, money, type Order, pick, rpc, SITE, type Ticket, when } from './shared.ts';
 import { ticketsPdf } from './pdf.ts';
 
 const esc = (s: unknown) => String(s ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -66,61 +66,15 @@ function placeOf(t: Ticket, lang: Lang): string {
   return `${pick(t.type_name, lang)}${at}`;
 }
 
-type Kind = 'tickets' | 'paid' | 'cancelled' | 'owner';
-interface Summary {
-  from: string; to: string; cancelled: number;
-  events: { title: L10n; starts_at: string; tickets: number; amount: number; total: number }[]; // sold between from and to; total: sold so far
-  money: { method: string; amount: number }[]; // received less given back
-  waiting: { name: string; phone: string; pay_by: string; due: number; title: L10n }[];
-}
-interface Job { id: number; kind: Kind | 'summary'; recipient: string; order_token: string | null; tries: number; summary?: Summary }
-
-const METHOD: Record<string, string> = { cash: 'наличные', cheque: 'чек', bit: 'Bit', transfer: 'перевод', card: 'карта' };
-const count = (n: number, one: string, few: string, many: string) =>
-  `${n} ${n % 10 === 1 && n % 100 !== 11 ? one : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14) ? few : many}`;
-const tickets = (n: number) => count(n, 'билет', 'билета', 'билетов');
-
-/** The owner's letter with the results of the day. */
-function summaryLetter(s: Summary): Letter {
-  const day = new Intl.DateTimeFormat('ru-RU', { timeZone: 'Asia/Jerusalem', day: 'numeric', month: 'long' }).format(new Date(s.to));
-  const sum = (list: { amount: number }[]) => list.reduce((a, x) => a + Number(x.amount), 0);
-  const sold = s.events.reduce((a, e) => a + e.tickets, 0);
-  const more = s.waiting.length - 30;
-  return {
-    lang: 'ru', title: `Итоги дня, ${day}`,
-    subject: `Итоги дня, ${day}: ${sold ? `продано ${tickets(sold)}` : 'продаж не было'}`,
-    intro: sold ? `Продано ${tickets(sold)} на ${money(sum(s.events))}.` : 'Новых продаж не было.',
-    rows: [
-      ...s.events.map((e): [string, string] => [pick(e.title, 'ru'), `${tickets(e.tickets)} на ${money(e.amount)}, всего продано ${e.total}`]),
-      ...(s.money.length ? [['Получено денег', `${money(sum(s.money))} (${s.money.map((m) => `${METHOD[m.method] ?? m.method} ${money(m.amount)}`).join(', ')})`] as [string, string]] : []),
-      ...(s.cancelled ? [['Отменено', tickets(s.cancelled)] as [string, string]] : []),
-    ],
-    note: s.waiting.length
-      ? ['Свяжитесь с ними для оплаты:', ...s.waiting.slice(-30).map((w) => `${w.name}, ${w.phone.replace(/^972(\d{2})(\d{3})(\d{4})$/, '0$1-$2-$3')}, ${money(w.due)}, ${METHOD[w.pay_by] ?? w.pay_by}, ${pick(w.title, 'ru')}`), ...(more > 0 ? [`И ещё ${more}, все в админке.`] : [])].join('\n')
-      : undefined,
-    links: [['Открыть админку', `${SITE}/admin/`]],
-  };
-}
+type Kind = 'tickets' | 'paid' | 'cancelled';
+const KINDS: string[] = ['tickets', 'paid', 'cancelled'];
+interface Job { id: number; kind: Kind; recipient: string; order_token: string | null; tries: number }
 
 /** The letter for one job, or null when there is nothing left to say (tickets of a cancelled order). */
 function letter(kind: Kind, o: Order): { letter: Letter; attach: Ticket[] } | null {
   const valid = o.status === 'active' ? o.tickets.filter((t) => t.status === 'valid') : [];
-  if (kind === 'owner') {
-    const d = when(o.event.starts_at, 'ru');
-    const listed = valid.length ? valid : o.tickets;
-    return {
-      attach: [],
-      letter: {
-        lang: 'ru', subject: `Новый заказ ${o.code}: ${pick(o.event.title, 'ru')}`, title: 'Новый заказ',
-        intro: o.status === 'cancelled' ? 'Заказ уже отменён.' : Number(o.due) > 0 ? 'Ещё не оплачен.' : Number(o.total) > 0 ? 'Оплачен.' : 'Бесплатный.',
-        rows: [
-          ['Кто', o.name], ['Телефон', o.phone ?? ''], ['Мероприятие', pick(o.event.title, 'ru')], ['Когда', `${d.date}, ${d.time}`],
-          ['Места', listed.map((t) => placeOf(t, 'ru')).join('; ')], ['Сумма', money(o.total)], ['К оплате', money(o.due)], ['Заказ', o.code],
-        ],
-        links: [['Открыть админку', `${SITE}/admin/`]],
-      },
-    };
-  }
+  // A leftover job of a kind that is no longer sent.
+  if (!KINDS.includes(kind)) return null;
   if (kind !== 'cancelled' && !valid.length) return null;
   const lang: Lang = T[o.lang] ? o.lang : 'he', w = T[lang], d = when(o.event.starts_at, lang);
   const part = kind === 'cancelled' && valid.length > 0;
@@ -168,9 +122,7 @@ let lastSend = 0;
 /** Sends one job; returns how many PDFs it took. */
 async function send(job: Job): Promise<number> {
   const order = job.order_token ? await rpc<Order | null>('order_for_mail', { p_token: job.order_token }) : null;
-  const made = !job.recipient ? null
-    : job.kind === 'summary' ? (job.summary ? { letter: summaryLetter(job.summary), attach: [] } : null)
-    : order ? letter(job.kind, order) : null;
+  const made = job.recipient && order ? letter(job.kind, order) : null;
   if (!made) {
     await rpc('jobs_off', { p_id: job.id });
     return 0;
