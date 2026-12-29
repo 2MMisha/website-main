@@ -5,5 +5,8 @@
     <string name="retry">ניסיון נוסף</string>
     <string name="no_app">אין בטלפון הזה אפליקציה שפותחת את הקישור.</string>
     <string name="camera_off">אין הרשאה למצלמה. פתחו את הגדרות האפליקציה: הרשאות, מצלמה, אישור.</string>
+    <string name="pick_printer">בחרו מדפסת כרטיסים</string>
+    <string name="bluetooth_settings">הגדרות בלוטות׳</string>
+    <string name="no_printer">בטלפון הזה עוד אין מדפסת. הדליקו את המדפסת, פתחו את הגדרות הבלוטות׳ והוסיפו אותה (אם מתבקש קוד, נסו 0000 או 1234). אחר כך הדפיסו שוב.</string>
     <string name="open_settings">פתיחת ההגדרות</string>
 </resources>

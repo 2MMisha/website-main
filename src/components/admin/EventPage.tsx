@@ -39,7 +39,10 @@ export function EventPage({ id, tab, orderId }: { id: string; tab: string; order
         </div>
         <div class="ad-actions">
           <button type="button" class="ad-btn ad-btn-quiet" onClick={async () => { await data.reload(); toast('Обновлено'); }}>Обновить</button>
-          {event.status === 'published' && <a class="ad-btn ad-btn-main" href={`/staff/?admin&e=${id}`}>Продать билет</a>}
+          {event.status === 'published' && <>
+            <a class="ad-btn ad-btn-main" href={`/staff/?admin&e=${id}`}>Продать билет</a>
+            <a class="ad-btn" href={`/staff/?admin&scan&e=${id}`}>Сканировать билеты</a>
+          </>}
           <a class="ad-btn" href={`${base}/edit`}>Редактировать</a>
         </div>
       </div>

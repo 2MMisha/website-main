@@ -1,5 +1,5 @@
-// A ticket on 58 mm paper (ESC/POS printers, PT-210 and the like): Russian and Hebrew on the same ticket,
-// a QR code, and a tear-off stub "Контроль / ביקורת". The ticket lies on its side: it is drawn wide and turned
+// A ticket on 58 mm paper (ESC/POS printers, PT-210 and the like): Hebrew first, big and bold, Russian under it
+// as a small translation, a QR code, and a tear-off stub "Контроль / ביקורת". The ticket lies on its side: it is drawn wide and turned
 // for printing, which takes a third less paper. It goes out as one picture 384 dots across the paper,
 // so both alphabets print the same on any printer, without code pages or a driver.
 import QRCode from 'qrcode';
@@ -25,18 +25,29 @@ const numericDate = (iso: string) => new Intl.DateTimeFormat('ru-RU', { timeZone
 const setFont = (g: CanvasRenderingContext2D, px: number, bold: boolean) => { g.font = `${bold ? 800 : 500} ${px}px Ticket58, Rubik, Arial, sans-serif`; };
 const CAP = 0.7; // height of a capital letter, in font sizes
 const TAIL = 0.18; // what hangs below the line
+const SMALL = 0.52; // Russian next to Hebrew, under it
+const SMALL2 = 0.7; // and in the same line
 
 const wrap = (g: CanvasRenderingContext2D, text: string, width: number): string[] => {
   const fits = (t: string) => g.measureText(t).width <= width;
   if (fits(text)) return text ? [text] : [];
-  const comma = text.indexOf(', '); // an address breaks after the street
-  if (comma > 0 && fits(text.slice(0, comma + 1)) && fits(text.slice(comma + 2))) return [text.slice(0, comma + 1), text.slice(comma + 2)];
+  // A title breaks after a sentence, an address after the street.
+  for (const stop of ['. ', ', ']) {
+    const at = text.indexOf(stop);
+    if (at > 0 && fits(text.slice(0, at + 1)) && fits(text.slice(at + 2))) return [text.slice(0, at + 1), text.slice(at + 2)];
+  }
   const lines: string[] = [];
   let line = '';
   for (const word of text.split(/\s+/).filter(Boolean)) {
     if (line && g.measureText(`${line} ${word}`).width > width) { lines.push(line); line = word; } else line = line ? `${line} ${word}` : word;
   }
-  return line ? [...lines, line] : lines;
+  lines.push(line);
+  if (lines.length !== 2) return lines;
+  // Two lines of about the same length, no single word left alone.
+  const words = text.split(/\s+/).filter(Boolean);
+  const splits = words.slice(1).map((_, i) => [words.slice(0, i + 1).join(' '), words.slice(i + 1).join(' ')]);
+  const longest = (pair: string[]) => Math.max(...pair.map((l) => g.measureText(l).width));
+  return splits.reduce((best, pair) => (longest(pair) < longest(best) ? pair : best), lines);
 };
 /** The biggest size, up to `px`, at which the text takes no more than `max` lines. */
 function fit(g: CanvasRenderingContext2D, text: string, px: number, bold: boolean, width: number, max: number) {
@@ -75,21 +86,28 @@ function blocks(g: CanvasRenderingContext2D, left: number, wide: number) {
     stack,
     line: (value: string, px: number, bold = true, max = 1) => text(value, px, bold, max, wide, side),
     middle: (value: string, px: number, bold = true, max = 1) => text(value, px, bold, max, wide, (l, base) => put(l, left + wide / 2, base, 'center')),
-    /** The same thing in two languages, one line each, never mixed in a line. */
-    both: ([ru, he]: Two, px: number, max: number) => {
-      const size = Math.min(fit(g, ru, px, true, wide, max).px, fit(g, he, px, true, wide, max).px);
-      return stack((ru === he ? [ru] : [ru, he]).map((v) => b.line(v, size, true, max)), size * 0.3);
+    /** Hebrew big and bold, the Russian translation small under it. */
+    title: ([ru, he]: Two, px: number, max: number) => stack([b.line(he, px, true, max), ...(ru === he ? [] : [b.line(ru, px * SMALL, false, max)])], px * 0.24),
+    titleMiddle: ([ru, he]: Two, px: number, max = 1, bold = false) => stack([b.middle(he, px, true, max), ...(ru === he ? [] : [b.middle(ru, px * SMALL, bold, max)])], px * 0.2),
+    /** One line: Hebrew big on the right, Russian small on the left. */
+    pair: ([ru, he]: Two, px: number): Block => {
+      if (ru === he) return b.line(he, px);
+      const width = (text: string, size: number, bold: boolean) => (setFont(g, size, bold), g.measureText(text).width);
+      while (px > 15 && width(he, px, true) + width(ru, px * SMALL2, false) + 16 > wide) px--;
+      return {
+        h: px * (CAP + TAIL),
+        draw: (y) => { setFont(g, px, true); put(he, right, y + px * CAP, 'right'); setFont(g, px * SMALL2, false); put(ru, left, y + px * CAP, 'left'); },
+      };
     },
-    /** One line: Russian on the left, Hebrew on the right. */
-    pair: ([ru, he]: Two, px: number, bold = true): Block => {
-      if (ru === he) return b.line(ru, px, bold);
-      while (px > 13 && (setFont(g, px, bold), g.measureText(ru).width + g.measureText(he).width + 16 > wide)) px--;
-      return { h: px * (CAP + TAIL), draw: (y) => { setFont(g, px, bold); put(ru, left, y + px * CAP, 'left'); put(he, right, y + px * CAP, 'right'); } };
+    /** Two equal values at the two ends of a line. */
+    ends: (from: string, to: string, px: number): Block => {
+      while ((setFont(g, px, true), g.measureText(from).width + g.measureText(to).width + 16 > wide)) px--;
+      return { h: px * (CAP + TAIL), draw: (y) => { setFont(g, px, true); put(from, left, y + px * CAP, 'left'); put(to, right, y + px * CAP, 'right'); } };
     },
     /** Two columns: Russian lines on the left, Hebrew lines on the right. */
     halves: (rows: { value: Two; bold: boolean }[], px: number): Block => {
-      const half = (wide - 18) / 2;
-      const make = (n: 0 | 1) => stack(rows.filter((r) => r.value[n]).map((r) => text(r.value[n], px, r.bold, 2, half, side)), px * 0.2);
+      const hebrew = wide * 0.56;
+      const make = (n: 0 | 1) => stack(rows.filter((r) => r.value[n]).map((r) => text(r.value[n], n ? px : px * SMALL2, n ? r.bold : false, 2, n ? hebrew : wide - hebrew - 14, side)), px * 0.2);
       if (rows.every((r) => r.value[0] === r.value[1])) return stack(rows.filter((r) => r.value[0]).map((r) => b.line(r.value[0], px, r.bold, 2)), px * 0.2);
       const [ru, he] = [make(0), make(1)];
       return { h: Math.max(ru.h, he.h), draw: (y) => { ru.draw(y); he.draw(y); } };
@@ -100,37 +118,39 @@ function blocks(g: CanvasRenderingContext2D, left: number, wide: number) {
       h: inner.h + 18,
       draw: (y) => { g.fillRect(left - 5, Math.round(y), wide + 10, Math.round(inner.h + 18)); g.fillStyle = '#fff'; inner.draw(y + 10); g.fillStyle = '#000'; },
     }),
-    /** Big numbers with their two names beside them: Russian above, Hebrew below. */
-    seats: (list: [string, string, string][], px: number): Block => {
+    /** Big numbers, read from the right: the name in Hebrew with the Russian under it, then the number. */
+    seats: (list: Seat[], px: number): Block => {
       const one = wide / list.length;
+      const big = px * 0.5;
+      const small = px * 0.28;
       return {
         h: px * CAP,
         draw: (y) => list.forEach(([ru, value, he], i) => {
-          const from = left + i * one;
-          setFont(g, 21, false);
-          const names = Math.max(g.measureText(ru).width, g.measureText(he).width);
-          const { px: size } = fit(g, value, px, true, one - names - 24, 1);
-          setFont(g, size, true);
-          put(value, from, y + px * CAP, 'left');
-          const at = from + g.measureText(value).width + 12;
-          setFont(g, 21, false);
-          put(ru, at, y + 21 * CAP, 'left');
-          put(he, at, y + px * CAP, 'left');
+          const from = right - i * one;
+          setFont(g, big, true);
+          let names = g.measureText(he).width;
+          put(he, from, y + big * CAP, 'right');
+          setFont(g, small, false);
+          names = Math.max(names, g.measureText(ru).width);
+          put(ru, from, y + px * CAP, 'right');
+          setFont(g, fit(g, value, px, true, one - names - 26, 1).px, true);
+          put(value, from - names - 14, y + px * CAP, 'right');
         }),
       };
     },
-    /** The same for the narrow stub: the names above and below the number. */
-    numbers: (list: [string, string, string][], px: number): Block => {
+    /** The same for the narrow stub: Hebrew above the number, Russian below it. */
+    numbers: (list: Seat[], px: number): Block => {
       const one = wide / list.length;
-      const small = 17;
-      const top = small * (CAP + TAIL) + 6;
+      const [big, small] = [px * 0.5, px * 0.3];
+      const top = big * (CAP + TAIL) + 6;
       return {
-        h: top + px * CAP + 8 + small * CAP,
+        h: top + px * CAP + 7 + small * (CAP + TAIL),
         draw: (y) => list.forEach(([ru, value, he], i) => {
-          const mid = left + (i + 0.5) * one;
+          const mid = right - (i + 0.5) * one;
+          setFont(g, big, true);
+          put(he, mid, y + big * CAP, 'center');
           setFont(g, small, false);
-          put(ru, mid, y + small * CAP, 'center');
-          put(he, mid, y + top + px * CAP + 8 + small * CAP, 'center');
+          put(ru, mid, y + top + px * CAP + 7 + small * CAP, 'center');
           setFont(g, fit(g, value, px, true, one - 10, 1).px, true);
           put(value, mid, y + top + px * CAP, 'center');
         }),
@@ -140,6 +160,7 @@ function blocks(g: CanvasRenderingContext2D, left: number, wide: number) {
   return b;
 }
 type Two = readonly [ru: string, he: string];
+type Seat = readonly [ru: string, value: string, he: string];
 
 /** Spreads the pieces evenly from the top edge to the bottom one, so that all columns begin and end together. */
 function spread(build: (k: number) => Block[]) {
@@ -177,12 +198,12 @@ export function drawTicket(o: OrderView, x: TicketView): HTMLCanvasElement {
   const type = two(x.type_name);
   const [date, time] = [numericDate(e.starts_at), timeRange(e.starts_at)];
   const price = money(x.amount);
-  const paid: Two = x.amount > 0 ? [`Оплачено ${price}`, 'שולם'] : ['Бесплатно', 'חינם'];
-  const due: Two | null = !x.paid && x.amount > 0 ? [`К оплате ${price}`, 'לתשלום'] : null;
+  const paid: Two = x.amount > 0 ? ['Оплачено', `שולם ${price}`] : ['Бесплатно', 'חינם'];
+  const due: Two | null = !x.paid && x.amount > 0 ? ['К оплате', `לתשלום ${price}`] : null;
   const table = x.place === 'table';
-  const seat: [string, string, string][] = x.place ? [
-    ...(x.row ? [[table ? 'Стол' : 'Ряд', x.row, table ? 'שולחן' : 'שורה'] as [string, string, string]] : []),
-    ...(x.seat ? [['Место', x.seat, 'מקום'] as [string, string, string]] : []),
+  const seat: Seat[] = x.place ? [
+    ...(x.row ? [[table ? 'Стол' : 'Ряд', x.row, table ? 'שולחן' : 'שורה'] as Seat] : []),
+    ...(x.seat ? [['Место', x.seat, 'מקום'] as Seat] : []),
   ] : [];
 
   const a = blocks(g, START, code);
@@ -194,24 +215,24 @@ export function drawTicket(o: OrderView, x: TicketView): HTMLCanvasElement {
 
   const m = blocks(g, text, TEXT);
   spread((k) => [
-    m.both(two(e.title), 30 * k, 2),
-    m.pair([date, time], 48),
-    m.halves([{ value: two(e.place), bold: true }, { value: two(e.address), bold: false }], 19 * k),
+    m.title(two(e.title), 40 * k, 2),
+    m.ends(time, date, 48 * k),
+    m.halves([{ value: two(e.place), bold: true }, { value: two(e.address), bold: false }], 23 * k),
     m.rule(),
-    ...(seat.length ? [m.seats(seat, 62 * k), ...(due ? [] : [m.rule()])] : [m.pair(type, 34 * k)]),
-    due ? m.alarm(m.pair(due, 26 * k)) : m.pair(seat.length && type[0] ? [`${type[0]}, ${paid[0].toLowerCase()}`, `${type[1]}, ${paid[1]}`] : paid, 22),
+    ...(seat.length ? [m.seats(seat, 66 * k), ...(due ? [] : [m.rule()])] : [m.pair(type, 34 * k)]),
+    due ? m.alarm(m.pair(due, 30 * k)) : m.pair(seat.length && type[0] ? [`${type[0]}, ${paid[0].toLowerCase()}`, `${type[1]}, ${paid[1]}`] : paid, 26 * k),
   ]);
 
   for (let at = 0; at < DOTS; at += 16) g.fillRect(tear, at, 3, 9); // tear here
 
   const s = blocks(g, tear + 19, STUB);
   spread((k) => [
-    s.stack([s.middle('КОНТРОЛЬ', 32), s.middle('ביקורת', 32)], 5),
+    s.titleMiddle(['КОНТРОЛЬ', 'ביקורת'], 50 * k, 1, true),
     s.rule(),
     s.stack([s.middle(date, 28), s.middle(time, 28 * k)], 6),
-    seat.length ? s.numbers(seat, 50 * k) : s.stack((type[0] === type[1] ? [type[0]] : type).map((v) => s.middle(v, 26 * k, true, 2)), 6),
+    seat.length ? s.numbers(seat, 50 * k) : s.titleMiddle(type, 34 * k, 2),
     s.rule(),
-    due ? s.alarm(s.stack([s.middle(due[0], 19), s.middle(due[1], 19)], 4)) : s.middle(x.amount > 0 ? price : paid[0], 24 * k),
+    due ? s.alarm(s.titleMiddle(due, 26 * k)) : x.amount > 0 ? s.middle(price, 24 * k) : s.titleMiddle(paid, 28 * k),
     s.middle(x.short, 32),
   ]);
   return canvas;

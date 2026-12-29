@@ -23,7 +23,8 @@ const firstLang = (): Lang => {
   return 'en';
 };
 
-// Opened from the admin panel (/staff/?admin&e=<event>): the admin's own sign-in, straight at the cash desk.
+// Opened from the admin panel: the admin's own sign-in, straight at the cash desk (/staff/?admin&e=<event>)
+// or at the scanner (&scan).
 const asked = new URLSearchParams(location.search);
 const AREA = asked.has('admin') ? 'admin' : 'staff';
 
@@ -128,8 +129,8 @@ function Inside({ me, t, lang, langSwitch, onSignOut }: { me: StaffMe; t: Texts;
   const [offline, setOffline] = useState(false);
   const [eventId, setEventId] = useState<string | null>(null);
   const [picking, setPicking] = useState(false);
-  const [tab, setTab] = useState<'scan' | 'desk'>(AREA === 'admin' ? 'desk' : 'scan');
-  const [deskSeen, setDeskSeen] = useState(AREA === 'admin');
+  const [tab, setTab] = useState<'scan' | 'desk'>(AREA === 'admin' && !asked.has('scan') ? 'desk' : 'scan');
+  const [deskSeen, setDeskSeen] = useState(tab === 'desk');
   const [sound, setSound] = useState(() => load('st-sound', true));
   const chosen = useRef(false);
 

@@ -67,6 +67,7 @@ function Panel({ me, onExit }: { me: StaffMe; onExit: () => void }) {
         <nav class="ad-nav" aria-label="Разделы">
           {NAV.map(([k, label]) => <a key={k} href={`#/${k}`} aria-current={current === k ? 'page' : undefined}>{label}</a>)}
           <a href="/staff/?admin">Касса</a>
+          <a href="/staff/?admin&scan">Сканер</a>
         </nav>
         <button type="button" class="ad-btn ad-btn-quiet ad-exit" title={me.email ?? ''} onClick={async () => {
           if (isDirty() && !(await leaveQuestion())) return;

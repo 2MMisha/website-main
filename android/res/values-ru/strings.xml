@@ -5,5 +5,8 @@
     <string name="retry">Попробовать ещё раз</string>
     <string name="no_app">На этом телефоне нет приложения для такой ссылки.</string>
     <string name="camera_off">Камера не разрешена. Откройте настройки приложения: Разрешения, Камера, Разрешить.</string>
+    <string name="pick_printer">Выберите принтер билетов</string>
+    <string name="bluetooth_settings">Настройки Bluetooth</string>
+    <string name="no_printer">На этом телефоне ещё нет принтера. Включите принтер, откройте настройки Bluetooth и добавьте его (если спросит код, попробуйте 0000 или 1234). Потом напечатайте ещё раз.</string>
     <string name="open_settings">Открыть настройки</string>
 </resources>

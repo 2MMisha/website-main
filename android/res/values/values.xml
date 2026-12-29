@@ -16,5 +16,8 @@
     <string name="retry">Try again</string>
     <string name="no_app">No app on this phone can open this link.</string>
     <string name="camera_off">The camera is not allowed. Open the settings of this app: Permissions, Camera, Allow.</string>
+    <string name="pick_printer">Choose the ticket printer</string>
+    <string name="bluetooth_settings">Bluetooth settings</string>
+    <string name="no_printer">There is no printer on this phone yet. Turn the printer on, open the Bluetooth settings and add it (if asked for a code, try 0000 or 1234). Then print again.</string>
     <string name="open_settings">Open settings</string>
 </resources>

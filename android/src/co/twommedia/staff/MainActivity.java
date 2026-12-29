@@ -33,7 +33,7 @@ import android.widget.Toast;
 /**
  * The door staff page (https://2mmedia.co/staff/) as an app. The page itself is always the live one,
  * so changes on the site reach every phone without a new APK. What the app adds: the camera permission,
- * a screen that stays on, a clear "no connection" screen, and WhatsApp links that open WhatsApp.
+ * a screen that stays on, a clear "no connection" screen, WhatsApp links that open WhatsApp, and printing (Printer).
  */
 public class MainActivity extends Activity {
     private static final String HOST = "2mmedia.co";
@@ -42,6 +42,7 @@ public class MainActivity extends Activity {
     private static final long STALE = 3 * 60 * 60 * 1000; // after this long in the background, take the page afresh
 
     private WebView web;
+    private Printer printer;
     private View offline;
     private boolean failed;
     private PermissionRequest waiting; // the page asked for the camera, the person has not answered yet
@@ -74,6 +75,8 @@ public class MainActivity extends Activity {
         s.setUserAgentString(s.getUserAgentString() + " 2MStaffApp/1");
         web.setWebViewClient(new Pages());
         web.setWebChromeClient(new Chrome());
+        printer = new Printer(this, web);
+        web.addJavascriptInterface(printer, "TwoMPrinter"); // only our own page is ever opened here, see Pages
         load();
     }
 
@@ -204,6 +207,7 @@ public class MainActivity extends Activity {
 
     @Override
     public void onRequestPermissionsResult(int code, String[] permissions, int[] results) {
+        if (code == Printer.PERMISSION) printer.permission(results);
         if (code != CAMERA) return;
         boolean ok = results.length > 0 && results[0] == PackageManager.PERMISSION_GRANTED;
         PermissionRequest request = waiting;
@@ -226,6 +230,12 @@ public class MainActivity extends Activity {
                 .setNegativeButton(android.R.string.cancel, null)
                 .show();
         }
+    }
+
+    @Override
+    protected void onActivityResult(int code, int result, Intent intent) {
+        super.onActivityResult(code, result, intent);
+        if (code == Printer.TURN_ON) printer.turnedOn(result == RESULT_OK);
     }
 
     @Override
