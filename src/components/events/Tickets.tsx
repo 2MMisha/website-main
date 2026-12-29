@@ -7,7 +7,7 @@ import { dateLong, dateTime, money, normPhone, seatText, timeRange, tr, validPho
 import type { FoundOrder, OrderView, TicketView } from '../../lib/types';
 import { eventsText } from '../../i18n/events';
 import { PhoneText } from './PhoneText';
-import { WalletCard } from './WalletCard';
+import { phone, WalletCard } from './WalletCard';
 import './events.css';
 
 function Qr({ code, label }: { code: string; label: string }) {
@@ -186,7 +186,7 @@ function Order({ lang, token }: { lang: Lang; token: string }) {
                 <span class={`ev-status ev-status-${status}`}>{t[status]}</span>
                 <b>{status === 'unpaid' ? t.toPay(money(x.amount)) : x.amount ? money(x.amount) : t.free}</b>
                 {usable && <a class="ev-pdf" href={pdfUrl(token, x.id)} download>{t.pdf}</a>}
-                {usable && <button type="button" class="ev-pdf" onClick={() => setSaving(x)}>{t.toWallet}</button>}
+                {usable && <button type="button" class="ev-pdf" onClick={() => setSaving(x)}>{t.toWallet[phone() ?? 'pc']}</button>}
               </div>
             </li>
           );

@@ -1,4 +1,5 @@
-// A picture of one ticket. The phone's own wallet makes a pass from its QR code, so no wallet account is needed.
+// A picture of one ticket, to keep in the phone. Google Wallet makes a pass from its QR code, so no wallet account is needed.
+// An iPhone does the same only with Apple Intelligence, which knows neither Russian nor Hebrew: there the picture stays in Photos.
 // It is drawn on the page: nothing is sent anywhere.
 import { useEffect, useRef, useState } from 'preact/hooks';
 import QRCode from 'qrcode';
@@ -72,7 +73,7 @@ async function draw(x: WalletTicket, lang: Lang): Promise<Blob> {
   return new Promise((ok, no) => canvas.toBlob((b) => (b ? ok(b) : no(new Error('no picture'))), 'image/png'));
 }
 
-const phone = () =>
+export const phone = () =>
   /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1) ? 'ios'
     : /Android/.test(navigator.userAgent) ? 'android' : null;
 
@@ -99,11 +100,11 @@ export function WalletCard({ ticket, lang, onClose }: { ticket: WalletTicket; la
     };
   }, []);
 
-  // A download on an iPhone lands in Files, where the wallet does not look: its share sheet saves to Photos.
+  // A download on an iPhone lands in Files, not in Photos: its share sheet saves to Photos.
   const sheet = device === 'ios' && !!file && !!navigator.canShare?.({ files: [file] });
   const share = () => navigator.share({ files: [file!] }).catch(() => {}); // closed without saving
   const steps = [
-    ...(device === 'android' ? [] : [{ key: 'ios', name: 'iPhone', list: [device === 'ios' && !sheet ? t.iosHold : t.iosSave, t.iosAdd] }]),
+    ...(device === 'android' ? [] : [{ key: 'ios', name: 'iPhone', list: [device === 'ios' && !sheet ? t.iosHold : t.iosSave, t.iosShow] }]),
     ...(device === 'ios' ? [] : [{ key: 'android', name: 'Android', list: [t.androidSave, t.androidAdd] }]),
   ];
 
@@ -128,7 +129,8 @@ export function WalletCard({ ticket, lang, onClose }: { ticket: WalletTicket; la
                 <ol>{s.list.map((x) => <li key={x}>{x}</li>)}</ol>
               </div>
             ))}
-            <p class="ev-hint">{t.noButton}</p>
+            {device !== 'android' && t.iosExtra && <p class="ev-hint">{t.iosExtra}</p>}
+            {device !== 'ios' && <p class="ev-hint">{t.noButton}</p>}
           </div>
         </div>
       </div>
