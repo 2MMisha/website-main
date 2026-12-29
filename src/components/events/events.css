@@ -232,8 +232,28 @@ html:has(dialog.ev-order[open]){ overflow:hidden; }
 .ev-status-unpaid{ background:var(--yellow); }
 .ev-status-used, .ev-status-cancelled{ border-color:var(--ev-ink-soft); color:var(--ev-ink-soft); }
 .ev-pdf{ display:flex; align-items:center; justify-content:center; width:100%; min-height:44px; border:2px solid var(--black); font-weight:700; }
+button.ev-pdf{ background:none; color:inherit; font:700 1rem var(--font-display); cursor:pointer; }
 .ev-pdf:hover{ background:var(--black); color:var(--bone); }
 .ev-stub :focus-visible{ outline-color:var(--black); }
+.ev-wallet{ width:min(100% - 2rem,760px); max-width:none; max-height:calc(100dvh - 2rem); margin:auto; padding:0; border:1px solid var(--line); background:var(--black); color:var(--bone); overflow-y:auto; overscroll-behavior:contain; }
+.ev-wallet::backdrop{ background:rgb(0 0 0 / .75); }
+html:has(.ev-wallet[open]){ overflow:hidden; }
+.ev-wallet-in{ padding:1.25rem; }
+.ev.ev-wallet .ev-h3{ margin:0; }
+.ev-wallet header{ display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; gap:1rem; margin-bottom:1.25rem; }
+.ev-wallet-body{ display:grid; grid-template-columns:minmax(0,260px) minmax(0,1fr); gap:1.5rem 2rem; align-items:start; }
+.ev-wallet-pic{ min-height:200px; border:1px solid var(--line); }
+.ev-wallet-pic img{ display:block; width:100%; height:auto; }
+.ev-wallet-pic p{ padding:1rem; }
+.ev-wallet .ev-btn{ width:100%; margin-bottom:1rem; }
+.ev.ev-wallet .ev-wallet-phone{ color:var(--bone); font-weight:900; margin:1.1rem 0 .4rem; }
+.ev.ev-wallet .ev-h3{ text-transform:none; }
+.ev.ev-wallet ol{ list-style:decimal; padding-inline-start:1.4rem; display:grid; gap:.6rem; line-height:1.45; }
+.ev-wallet .ev-hint{ margin:1.1rem 0 0; }
+@media (max-width:640px){
+  .ev-wallet-body{ grid-template-columns:minmax(0,1fr); }
+  .ev-wallet-pic{ width:min(100%,200px); margin-inline:auto; }
+}
 .ev-order-end{ display:flex; flex-wrap:wrap; align-items:center; gap:.5rem 2rem; margin-top:2.5rem; border-top:1px solid var(--line); padding-top:1rem; }
 .ev-confirm{ display:flex; flex-wrap:wrap; gap:.75rem; width:100%; }
 .ev-confirm p{ width:100%; margin:0; color:var(--bone); }

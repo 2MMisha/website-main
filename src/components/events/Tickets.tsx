@@ -7,6 +7,7 @@ import { dateLong, dateTime, money, normPhone, seatText, timeRange, tr, validPho
 import type { FoundOrder, OrderView, TicketView } from '../../lib/types';
 import { eventsText } from '../../i18n/events';
 import { PhoneText } from './PhoneText';
+import { WalletCard } from './WalletCard';
 import './events.css';
 
 function Qr({ code, label }: { code: string; label: string }) {
@@ -49,6 +50,7 @@ function Order({ lang, token }: { lang: Lang; token: string }) {
   const [asking, setAsking] = useState(false);
   const [cancelling, setCancelling] = useState(false);
   const [cancelError, setCancelError] = useState('');
+  const [saving, setSaving] = useState<TicketView | null>(null); // the ticket whose picture is open
   const lock = useRef(false);
 
   const load = async () => {
@@ -184,11 +186,23 @@ function Order({ lang, token }: { lang: Lang; token: string }) {
                 <span class={`ev-status ev-status-${status}`}>{t[status]}</span>
                 <b>{status === 'unpaid' ? t.toPay(money(x.amount)) : x.amount ? money(x.amount) : t.free}</b>
                 {usable && <a class="ev-pdf" href={pdfUrl(token, x.id)} download>{t.pdf}</a>}
+                {usable && <button type="button" class="ev-pdf" onClick={() => setSaving(x)}>{t.toWallet}</button>}
               </div>
             </li>
           );
         })}
       </ul>
+
+      {saving && (
+        <WalletCard
+          lang={lang}
+          onClose={() => setSaving(null)}
+          ticket={{
+            code: saving.code, short: saving.short, title, when: dateTime(event.starts_at, lang), place: tr(event.place, lang),
+            type: tr(saving.type_name, lang), seat: seatText(saving, lang),
+          }}
+        />
+      )}
 
       <div class="ev-order-end">
         {order.can_cancel &&
