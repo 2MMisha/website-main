@@ -249,8 +249,8 @@ export function escpos(pictures: HTMLCanvasElement[]): Uint8Array {
         }
       }
     }
-    // A little paper between tickets, enough after the last one to tear it off; cut where there is a cutter.
-    out.push(0x1b, 0x64, n < pictures.length - 1 ? 2 : 4, 0x1d, 0x56, 0x42, 0);
+    // A little paper between tickets, enough after the last one to bring its end past the tear bar (4 lines were 5 to 7 mm short on a PT-210); cut where there is a cutter.
+    out.push(0x1b, 0x64, n < pictures.length - 1 ? 2 : 6, 0x1d, 0x56, 0x42, 0);
   });
   return new Uint8Array(out);
 }

@@ -105,7 +105,7 @@ async function printWindow(tickets: Promise<HTMLCanvasElement[]>) {
   frame.style.cssText = 'position:fixed;width:0;height:0;border:0;inset:auto 0 0 auto';
   document.body.append(frame);
   const d = frame.contentDocument!;
-  d.head.innerHTML = `<style>@page{size:58mm ${mm(Math.max(...list.map((c) => c.height))) + 8}mm;margin:0}
+  d.head.innerHTML = `<style>@page{size:58mm ${mm(Math.max(...list.map((c) => c.height))) + 15}mm;margin:0}
     body{margin:0}img{display:block;width:${DOTS / 8}mm;margin:3mm auto 0;break-after:page;image-rendering:pixelated}img:last-child{break-after:auto}</style>`;
   await Promise.all(list.map((c) => {
     const img = d.createElement('img');
