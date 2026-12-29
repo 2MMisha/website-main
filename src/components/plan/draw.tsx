@@ -1,7 +1,7 @@
 // Drawing shared by the viewer and the editor.
 import type { Lang } from '../../lib/config';
 import { SEAT_R, rowLabelPoints } from '../../lib/plan';
-import type { L10n, PlanItem, RowsItem } from '../../lib/types';
+import type { L10n, PlanItem, RowsItem, ShapeItem } from '../../lib/types';
 
 export const l10n = (t: L10n | undefined, lang: Lang) => t?.[lang] || t?.ru || t?.en || t?.he || '';
 
@@ -36,6 +36,10 @@ function BoxText({ w, h, rot, lines, fill, max = 34 }: { w: number; h: number; r
   );
 }
 
+/** The outline (part 0) or another line of a shape, as an SVG path around the item's centre. */
+export const shapePath = (it: ShapeItem, part = 0) =>
+  (it.paths[part] ?? []).map(([x, y], i) => `${i ? 'L' : 'M'}${(x * it.w) / 1000} ${(y * it.h) / 1000}`).join('') + (part || it.look === 'line' ? '' : 'Z');
+
 /** A table top, standing zone or decoration. Rows have no shape of their own. */
 export function ItemShape({ it, color, lang, lines }: { it: PlanItem; color: string; lang: Lang; lines?: string[] }) {
   if (it.type === 'rows') return null;
@@ -56,6 +60,15 @@ export function ItemShape({ it, color, lang, lines }: { it: PlanItem; color: str
         <BoxText w={it.w} h={it.h} rot={it.rot} lines={lines ?? []} fill={inkOn(color)} max={44} />
       </>
     );
+  } else if (it.type === 'shape') {
+    body = (
+      <>
+        {it.paths.map((_, i) => <path key={i} d={shapePath(it, i)} class={i ? 'pl-inner' : `pl-shape pl-look-${it.look}`} />)}
+        <g transform={`translate(${((it.at?.[0] ?? 0) * it.w) / 1000} ${((it.at?.[1] ?? 0) * it.h) / 1000})`}>
+          <BoxText w={it.w} h={it.h} rot={it.rot} lines={[l10n(it.label, lang)]} fill={it.look === 'stage' || it.look === 'light' ? '#0a0a0a' : '#f3f1ea'} max={it.look === 'stage' ? 60 : 30} />
+        </g>
+      </>
+    );
   } else {
     const name = l10n(it.label, lang);
     body = (
@@ -72,7 +85,7 @@ export function ItemShape({ it, color, lang, lines }: { it: PlanItem; color: str
 export function RowLabels({ it }: { it: RowsItem }) {
   return (
     <g class="pl-rowlabels" aria-hidden="true">
-      {rowLabelPoints(it).map((p, i) => <text key={i} class="pl-text" x={p.x} y={p.y} font-size="15">{p.label}</text>)}
+      {rowLabelPoints(it).map((p, i) => <text key={i} class="pl-text" x={p.x} y={p.y} font-size="20">{p.label}</text>)}
     </g>
   );
 }

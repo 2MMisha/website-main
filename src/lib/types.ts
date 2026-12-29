@@ -26,7 +26,7 @@ export interface RowsItem extends ItemBase {
   gapX: number; // between seat centres (default 34)
   gapY: number; // between row centres (default 38)
   curve: number; // 0 = straight; -100..100 bends the rows into an arc
-  aisles: number[]; // an empty gap after this many seats, e.g. [5, 10]
+  aisles: number[]; // an empty gap after this many seats, e.g. [5, 10]; the same number twice is a gap twice as wide
   off: string[]; // seats closed for sale, by seat key
 }
 export interface TableItem extends ItemBase {
@@ -52,7 +52,17 @@ export interface DecorItem extends ItemBase {
   h: number;
   label: L10n;
 }
-export type PlanItem = RowsItem | TableItem | StandingItem | DecorItem;
+/** A drawn outline: walls of the hall, a fan stage, stairs. Not made in the editor, but it can be moved, sized and deleted there. */
+export interface ShapeItem extends ItemBase {
+  type: 'shape';
+  look: 'floor' | 'stage' | 'stairs' | 'wood' | 'dark' | 'light' | 'line'; // a line stays open, the rest are filled
+  w: number;
+  h: number;
+  paths: [number, number][][]; // the first is the outline, the rest are lines inside; -500..500 is the whole w and h
+  label: L10n;
+  at?: [number, number]; // where the label stands, in the same units; the middle if not set
+}
+export type PlanItem = RowsItem | TableItem | StandingItem | DecorItem | ShapeItem;
 export interface Plan {
   v: 1;
   w: number; // canvas size in plan units, default 1200 x 800

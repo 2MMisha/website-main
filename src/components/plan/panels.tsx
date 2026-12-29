@@ -48,6 +48,7 @@ export function itemName(it: PlanItem): string {
     return r.length > 1 ? `Ряды ${r[0].label}–${r[r.length - 1].label}` : `Ряд ${r[0]?.label ?? ''}`;
   }
   if (it.type === 'table') return `Стол ${it.label}`;
+  if (it.type === 'shape') return l10n(it.label, 'ru') || (it.look === 'floor' ? 'Стены зала' : 'Фигура');
   const names = { standing: 'Зона входа', stage: 'Сцена', bar: 'Бар', entrance: 'Вход (дверь)', wall: 'Стена', text: 'Текст' };
   return names[it.type];
 }
@@ -100,7 +101,7 @@ export function ItemPanel({ plan, item, edit }: { plan: Plan; item: PlanItem; ed
           <Num label="Высота" value={item.h} min={6} max={5000} onSet={(h) => set({ h })} />
         </div>
       )}
-      {(item.type === 'stage' || item.type === 'bar' || item.type === 'entrance' || item.type === 'wall' || item.type === 'text') && (
+      {(item.type === 'stage' || item.type === 'bar' || item.type === 'entrance' || item.type === 'wall' || item.type === 'text' || item.type === 'shape') && (
         <>
           {LANG_FIELDS.map(([l, name]) => (
             <Text key={l} label={`Подпись ${name}`} dir={l === 'he' ? 'rtl' : 'ltr'} value={item.label[l] ?? ''}
@@ -142,7 +143,7 @@ function RowsFields({ item, set, preview }: { item: RowsItem; set: (p: Partial<R
         </select>
       </label>
       <label class="pl-f">
-        Изгиб рядов: {item.curve}
+        Изгиб рядов: {Math.round(item.curve)}
         <input type="range" min={-100} max={100} step={1} value={item.curve}
           onInput={(e) => preview({ curve: Number(e.currentTarget.value) })}
           onChange={(e) => set({ curve: Number(e.currentTarget.value) })} />
@@ -152,8 +153,8 @@ function RowsFields({ item, set, preview }: { item: RowsItem; set: (p: Partial<R
         <Num label="Шаг рядов" value={item.gapY} min={24} max={300} onSet={(gapY) => set({ gapY })} />
       </div>
       <Text label="Проходы после мест №" value={item.aisles.join(', ')}
-        onSet={(v) => set({ aisles: [...new Set(v.split(/\D+/).map(Number).filter((n) => n > 0))].sort((a, b) => a - b) })} />
-      <p class="pl-hint">Номер места по счёту слева, например: 5, 10</p>
+        onSet={(v) => set({ aisles: v.split(/\D+/).map(Number).filter((n) => n > 0).sort((a, b) => a - b) })} />
+      <p class="pl-hint">Номер места по счёту слева, например: 5, 10. Один номер дважды: проход вдвое шире.</p>
       <span class="pl-f">По рядам: название и число мест</span>
       <div class="pl-rowlist">
         {item.rows.map((r, i) => {

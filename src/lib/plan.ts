@@ -50,7 +50,7 @@ function localRows(it: RowsItem): LocalRow[] {
     const u: number[] = [];
     let gaps = 0;
     for (let i = 0; i < n; i++) {
-      if (i > 0 && it.aisles.includes(i)) gaps++;
+      if (i > 0) gaps += it.aisles.filter((a) => a === i).length;
       u.push((i + gaps) * gx);
     }
     const half = n ? u[n - 1] / 2 : 0;

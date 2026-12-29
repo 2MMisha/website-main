@@ -60,6 +60,20 @@ test('rows of different lengths are centred', () => {
   near((s[2].x + s[8].x) / 2, 500);
 });
 
+test('the same aisle twice is twice as wide', () => {
+  const s = planSeats(plan(rows({ rows: [{ label: '1', seats: 4 }], aisles: [2, 2] })));
+  assert.deepEqual(s.slice(1).map((p, i) => Math.round(p.x - s[i].x)), [34, 102, 34]);
+});
+
+test('a drawn shape adds no seats and no problems, but it is inside the bounds', () => {
+  const p = plan(rows());
+  const wall = { id: 'shape001', type: 'shape', look: 'floor', x: 500, y: 400, rot: 0, w: 1000, h: 600, label: {}, paths: [[[-500, -500], [500, -500], [500, 500], [-500, 500]]] };
+  const q = { ...p, items: [wall, ...p.items] };
+  assert.equal(planSeats(q).length, planSeats(p).length);
+  assert.deepEqual(checkPlan(q), checkPlan(p));
+  assert.deepEqual(planBounds(q), { x: -30, y: 70, w: 1060, h: 660 });
+});
+
 test('aisles leave exactly one empty seat', () => {
   const s = planSeats(plan(rows({ rows: [{ label: '1', seats: 6 }], aisles: [2, 4, 6, 40] })));
   const gaps = s.slice(1).map((x, i) => x.x - s[i].x);

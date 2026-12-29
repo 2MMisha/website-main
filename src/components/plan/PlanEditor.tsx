@@ -6,7 +6,7 @@ import {
   templatePlan, toWorld, type Pt, type TemplateKind,
 } from '../../lib/plan';
 import type { Plan, PlanItem } from '../../lib/types';
-import { ItemShape, RowLabels, SeatDot } from './draw';
+import { ItemShape, RowLabels, SeatDot, shapePath } from './draw';
 import { alignItems, cloneItems, nextRowLabels, nextTableNumber, type AlignHow } from './ops';
 import { ItemPanel, Num, Problems, ZonesPanel, addZone, roundSize, zoneName, type Edit } from './panels';
 import './plan.css';
@@ -34,12 +34,25 @@ const ItemView = memo(function ItemView({ it, color, lines, grab }: { it: PlanIt
   const b = localBox(it);
   // Thin things (walls) still get a target a finger or a mouse can hit.
   const w = Math.max(b.w, grab), h = Math.max(b.h, grab);
+  const seats = itemSeats(it);
+  // Rows are taken by the rows themselves: the box of an arc would cover the rows next to it.
+  const tracks = new Map<string, string>();
+  if (it.type === 'rows') seats.forEach((s, i) => {
+    const row = s.key.split(':')[1], d = tracks.get(row) ?? '', prev = seats[i - 1];
+    // An aisle is free for whatever stands in it.
+    const on = d && Math.hypot(s.x - prev.x, s.y - prev.y) < it.gapX * 1.5;
+    tracks.set(row, `${d}${on ? 'L' : 'M'}${s.x} ${s.y}`);
+  });
   return (
     <g class="pl-item" data-id={it.id}>
-      <rect class="pl-grab" x={b.x - (w - b.w) / 2} y={b.y - (h - b.h) / 2} width={w} height={h} transform={`translate(${it.x} ${it.y}) rotate(${it.rot})`} />
+      {it.type === 'rows' && [...tracks].map(([row, d]) => <path key={row} class="pl-outline" d={d} stroke-width={Math.max(2 * SEAT_R, Math.min(it.gapY, 60), grab)} stroke-linecap="square" />)}
+      {it.type === 'shape'
+        // By its line too: the walls stand around everything else.
+        ? <path class="pl-outline" d={shapePath(it)} stroke-width={grab} transform={`translate(${it.x} ${it.y}) rotate(${it.rot})`} />
+        : it.type !== 'rows' && <rect class="pl-grab" x={b.x - (w - b.w) / 2} y={b.y - (h - b.h) / 2} width={w} height={h} transform={`translate(${it.x} ${it.y}) rotate(${it.rot})`} />}
       <ItemShape it={it} color={color} lang="ru" lines={lines} />
       {it.type === 'rows' && <RowLabels it={it} />}
-      {itemSeats(it).map((s) => (
+      {seats.map((s) => (
         <g class="pl-seat pl-numbers" key={s.key}><SeatDot x={s.x} y={s.y} state={s.off ? 'off' : 'free'} color={color} num={s.seat} /></g>
       ))}
     </g>
