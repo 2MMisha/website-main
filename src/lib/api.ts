@@ -50,13 +50,16 @@ export async function allEvents(): Promise<T.EventCard[]> {
   return [...(own.status === 'fulfilled' ? own.value : []), ...(etude.status === 'fulfilled' ? etude.value : [])]
     .sort((a, b) => a.starts_at.localeCompare(b.starts_at));
 }
-export async function eventBySlug(slug: string): Promise<T.EventFull | null> {
-  if (slug.startsWith('etude-')) return (await etudeEvents()).find((e) => e.slug === slug) ?? null;
-  const found = await pub<(T.EventFull & { now?: string }) | null>('public_event', { p_slug: slug });
+type Dated = (T.EventFull & { now?: string }) | null;
+function dated(found: Dated): T.EventFull | null {
   if (!found) return null;
   const { now, ...event } = found;
   setServerTime(now);
   return event;
+}
+export async function eventBySlug(slug: string): Promise<T.EventFull | null> {
+  if (slug.startsWith('etude-')) return (await etudeEvents()).find((e) => e.slug === slug) ?? null;
+  return dated(await pub<Dated>('public_event', { p_slug: slug }));
 }
 export const checkPromo = (event: string, code: string) =>
   pub<T.Result<{ code: string; percent: number | null; amount: number | null }, 'promo_invalid' | 'promo_expired' | 'promo_used' | 'rate'>>('check_promo', { p_event: event, p_code: code });
@@ -86,6 +89,11 @@ export const scanTicket = (code: string, event: string, scan: string) => rpc<T.S
 /** tickets null = everything unpaid in the order. enter = ticket id to let in at once. */
 export const takePayment = (order: string, tickets: string[] | null, method: T.PayMethod, enter: string | null = null, scan: string | null = null) =>
   rpc<T.Result<{ amount: number; scan: T.ScanResult | null }, 'already_paid' | 'cancelled' | 'not_found'>>('take_payment', { p_order: order, p_tickets: tickets, p_method: method, p_enter: enter, p_scan: scan });
+/** The event for a sale at the desk, with the door prices. A database without them has only what visitors see. */
+export const staffEvent = (slug: string) => rpc<Dated>('staff_event', { p_slug: slug }).then(dated, (e) => {
+  if (/could not find the function/i.test(String(e))) return eventBySlug(slug);
+  throw e;
+});
 export const staffFindOrders = (event: string, q: string) => rpc<T.StaffOrder[]>('staff_find_orders', { p_event: event, p_q: q });
 /** Sale at the desk: the page asks for the document, email is optional; pay = take the money at once. */
 export const staffCreateOrder = (p: T.NewOrder & { pay?: T.PayMethod | null }) =>

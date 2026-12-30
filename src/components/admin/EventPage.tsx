@@ -78,6 +78,8 @@ function matches(o: StaffOrder, q: string) {
   return [o.name, o.code, o.email, ...o.tickets.map((t) => t.short)].some((v) => v?.toLowerCase().includes(s)) || (digits.length >= 3 && o.phone.includes(digits));
 }
 
+const fromText = (o: StaffOrder) => (o.source !== 'staff' ? 'сайт' : o.tickets.some((t) => t.at_door) ? 'касса, цена на месте' : 'касса');
+
 function placesText(o: StaffOrder) {
   const list = o.status === 'cancelled' ? o.tickets : o.tickets.filter((t) => t.status === 'valid');
   const plain = new Map<string, number>();
@@ -121,7 +123,7 @@ function Orders({ base, report, view, setView }: { base: string; report: EventRe
                     <td data-label="Билеты"><b>{p.count}</b> <span class="ad-muted">{p.text}</span></td>
                     <td data-label="Сумма" class="ad-r ad-nowrap">{money(o.total)}</td>
                     <td data-label="Оплата" class="ad-nowrap">{o.status === 'cancelled' ? <span class="ad-muted">отменён</span> : o.due > 0 ? <><b class="ad-due">к оплате {money(o.due)}</b>{o.pay_by && <><br /><span class="ad-muted">{METHODS[o.pay_by].toLowerCase()}{AT_DOOR.includes(o.pay_by) ? ', на входе' : ', связаться'}</span></>}</> : <span class="ad-ok">оплачен</span>}</td>
-                    <td data-label="Откуда">{o.source === 'staff' ? 'касса' : 'сайт'}</td>
+                    <td data-label="Откуда">{fromText(o)}</td>
                     <td data-label="Заказан" class="ad-nowrap">{toWall(o.created_at).date.slice(5).split('-').reverse().join('.')} {toWall(o.created_at).time}</td>
                     <td data-label="Вошли">{valid.filter((t) => t.entered_at).length} из {valid.length}</td>
                   </tr>
@@ -140,6 +142,7 @@ function Orders({ base, report, view, setView }: { base: string; report: EventRe
 function Cash({ base, report }: { base: string; report: EventReport }) {
   const [limit, setLimit] = useState(100);
   const s = report.stats;
+  const door = report.orders.flatMap((o) => o.tickets.filter((t) => t.at_door && t.status === 'valid'));
   const payments = [...report.payments].sort((a, b) => b.created_at.localeCompare(a.created_at));
   return (
     <>
@@ -150,6 +153,7 @@ function Cash({ base, report }: { base: string; report: EventReport }) {
         <div><dt>Оплачено</dt><dd>{s.paid}</dd></div>
         <div><dt>Вошли</dt><dd>{s.entered}</dd></div>
       </dl>
+      {door.length > 0 && <p class="ad-summary">По цене на месте продано <b>{door.length}</b> на <b>{money(door.reduce((n, t) => n + Math.round(t.amount * 100), 0) / 100)}</b>.</p>}
       <h2>По типам билетов</h2>
       <div class="ad-scroll">
         <table class="ad-table ad-stack">
@@ -209,13 +213,13 @@ export function excelSheets(report: EventReport) {
   return [
     {
       name: 'Гости',
-      head: [['Имя', 28], ['Телефон', 16], ['Билет', 22], ['Место', 20], ['Код билета', 12], ['Заказ', 10], ['Сумма, ₪', 10], ['Оплачен', 10], ['Вошёл', 18], ['Статус', 10]] as [string, number][],
-      rows: guests.map(({ o, t }) => [o.name, phoneText(o.phone), tr(t.type_name, 'ru'), seatText(t, 'ru'), t.short, o.code, t.amount, t.paid ? 'да' : 'нет', when(t.entered_at), t.status === 'valid' ? 'действует' : 'отменён']),
+      head: [['Имя', 28], ['Телефон', 16], ['Билет', 22], ['Место', 20], ['Код билета', 12], ['Заказ', 10], ['Сумма, ₪', 10], ['Цена на месте', 13], ['Оплачен', 10], ['Вошёл', 18], ['Статус', 10]] as [string, number][],
+      rows: guests.map(({ o, t }) => [o.name, phoneText(o.phone), tr(t.type_name, 'ru'), seatText(t, 'ru'), t.short, o.code, t.amount, t.at_door ? 'да' : '', t.paid ? 'да' : 'нет', when(t.entered_at), t.status === 'valid' ? 'действует' : 'отменён']),
     },
     {
       name: 'Заказы',
-      head: [['Заказ', 10], ['Заказан', 18], ['Имя', 28], ['Телефон', 16], ['Email', 28], ['Билетов', 9], ['Сумма, ₪', 10], ['Скидка, ₪', 10], ['Промокод', 14], ['Распродажа', 18], ['К оплате, ₪', 12], ['Откуда', 9], ['Статус', 10], ['Причина отмены', 24]] as [string, number][],
-      rows: report.orders.map((o) => [o.code, when(o.created_at), o.name, phoneText(o.phone), o.email, o.tickets.filter((t) => t.status === 'valid').length, o.total, o.discount, o.promo_code, o.sale_name ? tr(o.sale_name, 'ru') || 'распродажа' : '', o.status === 'active' ? o.due : 0, o.source === 'staff' ? 'касса' : 'сайт', o.status === 'active' ? 'действует' : 'отменён', o.cancel_reason]),
+      head: [['Заказ', 10], ['Заказан', 18], ['Имя', 28], ['Телефон', 16], ['Email', 28], ['Билетов', 9], ['Сумма, ₪', 10], ['Скидка, ₪', 10], ['Промокод', 14], ['Распродажа', 18], ['К оплате, ₪', 12], ['Откуда', 20], ['Статус', 10], ['Причина отмены', 24]] as [string, number][],
+      rows: report.orders.map((o) => [o.code, when(o.created_at), o.name, phoneText(o.phone), o.email, o.tickets.filter((t) => t.status === 'valid').length, o.total, o.discount, o.promo_code, o.sale_name ? tr(o.sale_name, 'ru') || 'распродажа' : '', o.status === 'active' ? o.due : 0, fromText(o), o.status === 'active' ? 'действует' : 'отменён', o.cancel_reason]),
     },
     {
       name: 'Платежи',

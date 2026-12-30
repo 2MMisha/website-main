@@ -5,7 +5,7 @@ import type { Lang } from '../../lib/config';
 import type * as T from '../../lib/types';
 import { SLUG_RE, autoSlug, fromWall, nextDay, toWall, uid } from './lib';
 
-export interface PlainType { ui: string; id: string | null; name: T.L10n; price: string; capacity: string }
+export interface PlainType { ui: string; id: string | null; name: T.L10n; price: string; door: string; capacity: string }
 export interface Draft {
   id: string | null;
   status: T.AdminEvent['status'];
@@ -19,8 +19,11 @@ export interface Draft {
   hall_id: string | null; layout_id: string | null; plan: T.Plan | null;
   /** By zone key: what a plan copy can't hold. */
   zonePrice: Record<string, string>;
+  zoneDoor: Record<string, string>;
   zoneId: Record<string, string>;
   types: PlainType[];
+  /** The door price: from the day of the event or always; shown to visitors or not. */
+  door_always: boolean; door_show: boolean;
   capacity: string;
   max_per_order: string;
   sales_open: boolean;
@@ -28,13 +31,13 @@ export interface Draft {
   pay_note: T.L10n;
 }
 
-export const newType = (name: T.L10n = {}): PlainType => ({ ui: uid(), id: null, name, price: '', capacity: '' });
+export const newType = (name: T.L10n = {}): PlainType => ({ ui: uid(), id: null, name, price: '', door: '', capacity: '' });
 
 export const emptyDraft = (): Draft => ({
   id: null, status: 'draft', slug: '', slugManual: false,
   title: {}, summary: {}, description: {}, place: {}, address: {}, map_url: '',
   date: '', start: '', end: '', poster: null, poster_small: null,
-  mode: 'plain', hall_id: null, layout_id: null, plan: null, zonePrice: {}, zoneId: {},
+  mode: 'plain', hall_id: null, layout_id: null, plan: null, zonePrice: {}, zoneDoor: {}, zoneId: {}, door_always: false, door_show: true,
   types: [newType({ ru: 'Входной билет', en: 'Entry ticket', he: 'כרטיס כניסה' })],
   capacity: '', max_per_order: '10', sales_open: true, until_date: '', until_time: '', pay_note: {},
 });
@@ -50,8 +53,10 @@ export function toDraft(e: T.AdminEvent): Draft {
     poster: e.poster, poster_small: e.poster_small,
     mode: e.plan ? 'hall' : 'plain', hall_id: e.hall_id, layout_id: e.layout_id, plan: e.plan,
     zonePrice: Object.fromEntries(types.filter((t) => t.zone).map((t) => [t.zone!, String(t.price)])),
+    zoneDoor: Object.fromEntries(types.filter((t) => t.zone && t.door_price != null).map((t) => [t.zone!, String(t.door_price)])),
+    door_always: e.door_always ?? false, door_show: e.door_show ?? true,
     zoneId: Object.fromEntries(types.filter((t) => t.zone).map((t) => [t.zone!, t.id])),
-    types: types.filter((t) => !t.zone).map((t) => ({ ui: t.id, id: t.id, name: t.name, price: String(t.price), capacity: t.capacity == null ? '' : String(t.capacity) })),
+    types: types.filter((t) => !t.zone).map((t) => ({ ui: t.id, id: t.id, name: t.name, price: String(t.price), door: t.door_price == null ? '' : String(t.door_price), capacity: t.capacity == null ? '' : String(t.capacity) })),
     capacity: e.capacity == null ? '' : String(e.capacity),
     max_per_order: String(e.max_per_order),
     sales_open: e.sales_open, until_date: until.date, until_time: until.time, pay_note: e.pay_note ?? {},
@@ -78,6 +83,8 @@ export const times = (d: Draft) => {
 
 const clean = (l: T.L10n): T.L10n => Object.fromEntries(Object.entries(l).map(([k, v]) => [k, v?.trim()]).filter(([, v]) => v));
 const price = (s: string) => Math.round(Number(s.replace(',', '.') || 0) * 100) / 100;
+/** Empty = the same as on the site. */
+const door = (s: string | undefined) => (s?.trim() ? price(s) : null);
 
 export function toSave(d: Draft, status = d.status): T.SaveEvent {
   const plan = d.mode === 'hall' ? d.plan : null;
@@ -85,10 +92,10 @@ export function toSave(d: Draft, status = d.status): T.SaveEvent {
   const zones = plan ? planZones(plan).filter((z) => z.used && (d.zonePrice[z.zone.key] ?? '').trim()) : [];
   const zoneTypes: T.SaveEvent['types'] = zones.map((z) => ({
     id: d.zoneId[z.zone.key] ?? null, zone: z.zone.key, kind: z.zone.kind === 'seats' ? 'seat' : 'entry', name: z.zone.name,
-    price: price(d.zonePrice[z.zone.key] ?? ''), capacity: z.zone.kind === 'standing' ? z.places : null, color: z.zone.color, sort: 0,
+    price: price(d.zonePrice[z.zone.key] ?? ''), door_price: door(d.zoneDoor[z.zone.key]), capacity: z.zone.kind === 'standing' ? z.places : null, color: z.zone.color, sort: 0,
   }));
   const plain: T.SaveEvent['types'] = d.types.map((t) => ({
-    id: t.id, zone: null, kind: 'entry', name: clean(t.name), price: price(t.price),
+    id: t.id, zone: null, kind: 'entry', name: clean(t.name), price: price(t.price), door_price: door(t.door),
     capacity: t.capacity.trim() ? Math.floor(Number(t.capacity)) : null, color: '#ffe500', sort: 0,
   }));
   const seatZones = new Set(zones.filter((z) => z.zone.kind === 'seats').map((z) => z.zone.key));
@@ -100,7 +107,7 @@ export function toSave(d: Draft, status = d.status): T.SaveEvent {
     hall_id: plan ? d.hall_id : null, layout_id: plan ? d.layout_id : null, plan,
     capacity: d.capacity.trim() ? Math.floor(Number(d.capacity)) : null,
     max_per_order: Math.floor(Number(d.max_per_order)) || 10,
-    sales_open: d.sales_open, pay_note: clean(d.pay_note),
+    sales_open: d.sales_open, pay_note: clean(d.pay_note), door_always: d.door_always, door_show: d.door_show,
     types: [...zoneTypes, ...plain].map((t, sort) => ({ ...t, sort })),
     seats: plan ? planSeats(plan).filter((s) => seatZones.has(s.zone)).map((s) => ({ key: s.key, zone: s.zone, place: s.place, row: s.row, seat: s.seat, off: s.off })) : [],
   };
@@ -128,6 +135,7 @@ export function validate(d: Draft, status: Draft['status']): Errors {
   d.types.forEach((t) => {
     if (!tr(t.name, 'ru')) e[`type:${t.ui}`] = 'Введите название билета.';
     else if (!okPrice(t.price)) e[`type:${t.ui}`] = 'Укажите цену (0 — бесплатно).';
+    else if (t.door.trim() && !okPrice(t.door)) e[`type:${t.ui}`] = 'Цена на месте: число (0 — бесплатно) или пусто.';
     else if (!whole(t.capacity)) e[`type:${t.ui}`] = 'Лимит — целое число больше нуля или пусто.';
   });
   if (d.mode === 'hall') {
@@ -136,6 +144,8 @@ export function validate(d: Draft, status: Draft['status']): Errors {
       for (const z of planZones(d.plan).filter((x) => x.used)) {
         const p = d.zonePrice[z.zone.key] ?? '';
         if (p.trim() ? !okPrice(p) : live) e[`zone:${z.zone.key}`] = 'Укажите цену (0 — бесплатно).';
+        const at = d.zoneDoor[z.zone.key] ?? '';
+        if (at.trim() && !okPrice(at)) e[`zone:${z.zone.key}`] = 'Цена на месте: число (0 — бесплатно) или пусто.';
       }
       if (live && !planZones(d.plan).some((x) => x.places > 0) && !d.types.length) e.types = 'В схеме нет ни одного места.';
     }

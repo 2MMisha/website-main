@@ -1,6 +1,6 @@
 // What an order costs: sales and promo codes. The one place on the pages that counts it.
 // private.sale_lines() in the database counts by the same rules; tests/db.test.mjs holds the two together.
-import type { PublicSale } from './types';
+import type { EventFull, PublicSale } from './types';
 
 export interface PromoRule { code: string; percent: number | null; amount: number | null }
 /** One ticket of the order: entry tickets first, in the order of event.types, then the seats in the order they are sent. */
@@ -33,6 +33,22 @@ function savingOf(sale: PublicSale, price: number): number {
 const fits = (sale: PublicSale, type: string) => !sale.types.length || sale.types.includes(type);
 /** Still running at `now` and with tickets left. */
 export const saleOpen = (sale: PublicSale, now: number) => (!sale.ends_at || Date.parse(sale.ends_at) > now) && sale.left !== 0;
+
+/**
+ * The event as the desk sells it. Once the door prices start, a type that has one costs that much and gets no sale;
+ * its tickets still count towards the size of the order. private.make_order() does the same.
+ */
+export function atDoor(event: EventFull, now: number): EventFull {
+  const own = new Set(event.types.filter((t) => t.door_price != null).map((t) => t.id));
+  if (!own.size || event.door_from === undefined || (event.door_from && Date.parse(event.door_from) > now)) return event;
+  return {
+    ...event,
+    types: event.types.map((t) => ({ ...t, price: t.door_price ?? t.price })),
+    sales: event.sales
+      ?.map((s) => ({ ...s, types: (s.types.length ? s.types : event.types.map((t) => t.id)).filter((id) => !own.has(id)) }))
+      .filter((s) => s.types.length),
+  };
+}
 
 /** The price of one ticket of this type bought on its own; null when no sale makes it cheaper. */
 export function salePrice(type: { id: string; price: number }, sales: PublicSale[] | undefined, now: number): { price: number; sale: PublicSale } | null {

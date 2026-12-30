@@ -1,12 +1,12 @@
 // A sale at the desk: places, buyer, money, then the QR of every ticket.
 import { useEffect, useRef, useState } from 'preact/hooks';
 import QRCode from 'qrcode';
-import { checkPromo, eventBySlug, orderByToken, staffCreateOrder, staffFindOrders } from '../../lib/api';
+import { checkPromo, orderByToken, staffCreateOrder, staffEvent, staffFindOrders } from '../../lib/api';
 import { PAY_METHODS, type Lang } from '../../lib/config';
-import { money, normPhone, seatText, tr, validPhone, validTz } from '../../lib/format';
+import { dateTime, money, normPhone, seatText, tr, validPhone, validTz } from '../../lib/format';
 import { planSeats } from '../../lib/plan';
 import { serverNow } from '../../lib/clock';
-import { priceOrder, salePrice } from '../../lib/price';
+import { atDoor, priceOrder, salePrice } from '../../lib/price';
 import type { EventFull, OrderError, OrderView, PayMethod, StaffEvent, TicketType, TicketView } from '../../lib/types';
 import { eventsText } from '../../i18n/events';
 import { useNow } from '../events/data';
@@ -26,7 +26,7 @@ const FIELD_OF: Partial<Record<OrderError, Field>> = { name: 'name', phone: 'pho
 interface Props { event: StaffEvent; gate: Gate; t: Texts; lang: Lang; onChanged: () => void; onFind: (phone: string) => void; onAnother: () => void }
 
 export function NewSale({ event, gate, t, lang, onChanged, onFind, onAnother }: Props) {
-  const [full, setFull] = useState<EventFull | null | 'failed'>(null);
+  const [found, setFull] = useState<EventFull | null | 'failed'>(null);
   const [qty, setQty] = useState<Record<string, number>>({});
   const [seats, setSeats] = useState<string[]>([]);
   const [name, setName] = useState('');
@@ -45,12 +45,12 @@ export function NewSale({ event, gate, t, lang, onChanged, onFind, onAnother }: 
   const form = useRef<HTMLFormElement>(null);
   // The same order sent again carries the same id, so a lost answer never sells twice.
   const sent = useRef<{ body: string; id: string } | null>(null);
-  // Draws the sums again the moment a sale ends.
-  useNow(serverNow(), full && full !== 'failed' ? full.sales?.map((s) => s.ends_at) : undefined);
+  // Draws the sums again the moment a sale ends or the door prices start.
+  useNow(serverNow(), found && found !== 'failed' ? [found.door_from, ...(found.sales ?? []).map((s) => s.ends_at)] : undefined);
 
   const load = async () => {
     try {
-      const e = await within(eventBySlug(event.slug), 10000);
+      const e = await within(staffEvent(event.slug), 10000);
       if (!e) return setFull('failed');
       setFull(e);
       const busyNow = new Set(e.seats.filter((s) => s.busy).map((s) => s.k));
@@ -65,14 +65,17 @@ export function NewSale({ event, gate, t, lang, onChanged, onFind, onAnother }: 
   }, [error]);
 
   if (token) return <Done token={token} event={event} gate={gate} t={t} lang={lang} onAnother={onAnother} />;
-  if (full === null) return <p class="st-center">{t.loadingEvent}</p>;
-  if (full === 'failed')
+  if (found === null) return <p class="st-center">{t.loadingEvent}</p>;
+  if (found === 'failed')
     return (
       <div class="st-box">
         <p class="st-error">{t.loadFailed}</p>
         <button type="button" class="st-btn st-main" onClick={() => { setFull(null); void load(); }}>{t.retry}</button>
       </div>
     );
+  const now = serverNow();
+  const full = atDoor(found, now);
+  const hasDoor = found.types.some((x) => x.door_price != null);
   if (full.state === 'cancelled' || !full.types.length) return <p class="st-center">{t.saleClosed}</p>;
 
   const publicSeat = new Map(full.seats.map((s) => [s.k, s]));
@@ -84,7 +87,6 @@ export function NewSale({ event, gate, t, lang, onChanged, onFind, onAnother }: 
   const typeOfSeat = (k: string) => typeById.get(publicSeat.get(k)?.t ?? '');
   const count = entry.reduce((n, x) => n + (qty[x.id] ?? 0), 0) + seats.length;
   // Priced in the database's order: entry tickets by event.types, then the seats as they are sent.
-  const now = serverNow();
   const tickets = [
     ...entry.flatMap((x) => Array.from({ length: qty[x.id] ?? 0 }, () => ({ type: x.id, price: x.price }))),
     ...seats.map((k) => ({ type: typeOfSeat(k)?.id ?? '', price: typeOfSeat(k)?.price ?? 0 })),
@@ -201,6 +203,7 @@ export function NewSale({ event, gate, t, lang, onChanged, onFind, onAnother }: 
 
   return (
     <form ref={form} onSubmit={submit} noValidate>
+      {hasDoor && (full !== found ? <p class="st-notice">{t.doorNow}</p> : <p class="st-help">{t.doorLater(dateTime(found.door_from!, lang))}</p>)}
       {full.plan && (seatTypes.length > 0 || entry.some((x) => x.zone)) && (
         <div class="st-box">
           <p class="st-label">{seatTypes.length ? t.seatsOnPlan : t.tickets}</p>

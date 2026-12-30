@@ -74,7 +74,7 @@ export function OrderDetails({ order: o, event, reload, onClose }: { order: Staf
             <div class="ad-rows-main">
               <strong>{ticketPlace(t)}</strong>
               <span class="ad-muted">
-                {t.short}, {money(t.amount)},{' '}
+                {t.short}, {money(t.amount)}{t.at_door && ' (цена на месте)'},{' '}
                 {t.status === 'cancelled' ? 'отменён' : <>
                   {t.paid ? 'оплачен' : <b class="ad-due">не оплачен</b>}
                   {t.entered_at ? `, вошёл ${dateTime(t.entered_at, 'ru')}` : ', не входил'}

@@ -6,7 +6,7 @@ import { pgcrypto } from '@electric-sql/pglite/contrib/pgcrypto';
 import { readdirSync, readFileSync } from 'node:fs';
 import { test, before } from 'node:test';
 import assert from 'node:assert/strict';
-import { priceOrder } from '../src/lib/price.ts';
+import { atDoor, priceOrder } from '../src/lib/price.ts';
 
 let db;
 const uid = (n) => `00000000-0000-0000-0000-0000000000${String(n).padStart(2, '0')}`;
@@ -94,7 +94,7 @@ before(async () => {
 const VISITOR = ['public_events', 'public_event', 'check_promo', 'create_order', 'order_by_token', 'find_my_tickets', 'cancel_my_order'];
 const STAFF = ['staff_me', 'staff_events', 'scan_ticket', 'take_payment', 'staff_find_orders', 'staff_create_order', 'admin_events',
   'admin_event', 'save_event', 'delete_event', 'event_report', 'cancel_tickets', 'reset_entry', 'resend_tickets', 'make_promos', 'retry_mails', 'push_now',
-  'admin_sales'];
+  'admin_sales', 'staff_event'];
 
 test('anon reads no table and runs only the visitor functions', async () => {
   const tables = await rows(`select schemaname s, tablename t from pg_tables where schemaname in ('public', 'private', 'vault')`);
@@ -137,6 +137,7 @@ test('each role is refused what it may not do', async () => {
   }
   await rejects(call('controller', 'staff_find_orders', [id, '']), /forbidden/);
   await rejects(call('controller', 'staff_create_order', [{}]), /forbidden/);
+  await rejects(call('controller', 'staff_event', ['x']), /forbidden/);
   await rejects(call('outsider', 'staff_events'), /forbidden/);
   await rejects(call('outsider', 'scan_ticket', ['x', id]), /forbidden/);
   await rejects(call('outsider', 'take_payment', [id, null, 'cash', null]), /forbidden/);
@@ -1080,4 +1081,133 @@ test('sales: loads without the push file, which still loads afterwards', async (
     await db.close();
     db = main;
   }
+});
+
+// ---------- The price at the door ----------
+const DOOR_SQL = '20261230150000_door_price.sql';
+const doorTypes = [{ ...eventInput().types[0], door_price: 120 }, { ...seatType, door_price: 130 }, { ...eventInput().types[0], name: { ru: 'Без цены на месте' }, price: 80, sort: 2 }];
+const desk = (ev) => call('cashier', 'staff_event', [ev.slug]);
+const sell = async (ev, over) => {
+  const r = await call('cashier', 'staff_create_order', [order(ev, { expect: undefined, ...over })]);
+  assert.equal(r.ok, true, JSON.stringify(r));
+  return { ...r, view: await view(r.token) };
+};
+const cost = (o) => o.view.tickets.map((t) => [t.price, t.amount, t.at_door]);
+
+test('door: the migration runs again after the sales file and keeps what is set', async () => {
+  const ev = await makeEvent({ slug: 'door-again', types: doorTypes, seats: seatsOf(2), door_always: true, door_show: false });
+  await db.exec(sqlFile(SALES_SQL));
+  await db.exec(sqlFile(DOOR_SQL));
+  await db.exec(sqlFile(DOOR_SQL));
+  const again = await call('admin', 'admin_event', [ev.id]);
+  assert.deepEqual([again.types.map((t) => t.door_price), again.door_always, again.door_show], [[120, 130, null], true, false]);
+});
+
+test('door: dearer or cheaper at the desk, the site price stays for visitors', async () => {
+  await noSales();
+  const ev = await makeEvent({ slug: 'door-sell', types: doorTypes, seats: seatsOf(6), door_always: true });
+  const [a, vip, c] = ev.types.map((t) => t.id);
+  const items = [{ type: a, qty: 1 }, { type: c, qty: 1 }];
+  const site = await buy(ev, { items, seats: ['r:0:0'], expect: 330 });
+  assert.deepEqual(cost(site), [[100, 100, false], [80, 80, false], [150, 150, false]]);
+  const o = await sell(ev, { items, seats: ['r:0:1'], expect: 330, pay: 'cash' });
+  assert.deepEqual(cost(o), [[120, 120, true], [80, 80, false], [130, 130, true]]);
+  assert.deepEqual([sums(o), o.view.due], [[330, 0, 330], 0]);
+  assert.equal((await one('select amount::float8 a from public.payments where order_id = $1', [o.id])).a, 330);
+  // the page's own sum must be the right one
+  const wrong = await call('cashier', 'staff_create_order', [order(ev, { items: [{ type: a, qty: 1 }], expect: 100 })]);
+  assert.deepEqual([wrong.error, wrong.detail], ['price_changed', 120]);
+  // a visitor cannot ask for the door price
+  const sly = await call('anon', 'create_order', [order(ev, { seats: ['r:0:2'], items: [], expect: 130, door: true, at_door: true })]);
+  assert.deepEqual([sly.error, sly.detail], ['price_changed', 150]);
+  const found = (await call('admin', 'event_report', [ev.id])).orders.find((x) => x.id === o.id);
+  assert.deepEqual(found.tickets.map((t) => t.at_door), [true, false, true]);
+});
+
+test('door: free at the door, and a price of 0 is not "no price"', async () => {
+  const ev = await makeEvent({ slug: 'door-free', types: [{ ...eventInput().types[0], door_price: 0 }], door_always: true });
+  const o = await sell(ev, { items: [{ type: ev.types[0].id, qty: 2 }], expect: 0 });
+  assert.deepEqual([o.view.total, o.view.tickets.map((t) => t.paid)], [0, [true, true]]);
+  await rejects(call('admin', 'save_event', [asInput(ev, { types: [{ ...ev.types[0], door_price: -1 }] })]), /door_price_check/);
+});
+
+test('door: on from midnight of the day in Israel, or six hours before a late start', async () => {
+  const from = async (start) => (await one(`select private.door_from(e)::timestamptz f from (select (jsonb_populate_record(null::public.events, jsonb_build_object('starts_at', $1::text, 'door_always', false))).*) e`, [start])).f.toISOString();
+  assert.equal(await from('2027-02-02T18:30:00+02:00'), '2027-02-01T22:00:00.000Z');
+  assert.equal(await from('2027-07-02T21:00:00+03:00'), '2027-07-01T21:00:00.000Z');
+  assert.equal(await from('2027-02-02T00:30:00+02:00'), '2027-02-01T16:30:00.000Z');
+  const ev = await makeEvent({ slug: 'door-day', types: doorTypes, seats: seatsOf(4) });
+  const d = await desk(ev);
+  assert.equal(new Date(d.door_from).toISOString(), await from(ev.starts_at));
+  assert.deepEqual(cost(await sell(ev, { expect: 100 })), [[100, 100, false]]); // thirty days ahead
+  await db.query(`update public.events set starts_at = now() + interval '5 minutes' where id = $1`, [ev.id]);
+  assert.deepEqual(cost(await sell(ev, { expect: 120 })), [[120, 120, true]]);
+  assert.deepEqual(cost(await buy(ev, { expect: 100 })), [[100, 100, false]]); // still on the site
+  await db.query(`update public.events set starts_at = now() - interval '5 minutes' where id = $1`, [ev.id]);
+  assert.deepEqual(cost(await sell(ev, { expect: 120 })), [[120, 120, true]]); // after the start only the desk sells
+  assert.equal((await call('anon', 'create_order', [order(ev)])).error, 'closed');
+});
+
+test('door: a sale leaves the door price alone, a promo code does not', async () => {
+  await noSales();
+  const ev = await makeEvent({ slug: 'door-sale', types: doorTypes, seats: seatsOf(4), door_always: true });
+  const [a, , c] = ev.types.map((t) => t.id);
+  const id = await addSale({ percent: 50, event_id: ev.id, min_qty: 2 });
+  assert.deepEqual(cost(await sell(ev, { items: [{ type: a, qty: 1 }, { type: c, qty: 1 }] })), [[120, 120, true], [80, 40, false]]);
+  assert.equal(await usedOf(id), 1);
+  await promo('DOOR-10', { percent: 10 });
+  const o = await sell(ev, { items: [{ type: a, qty: 2 }], promo: 'DOOR-10', expect: 216 });
+  assert.deepEqual([cost(o), o.view.promo_code], [[[120, 108, true], [120, 108, true]], 'DOOR-10']);
+  await noSales();
+});
+
+test('door: who sees it; an older admin page keeps it; a change rebuilds the site', async () => {
+  const ev = await makeEvent({ slug: 'door-eyes', types: doorTypes, seats: seatsOf(2) });
+  assert.deepEqual([ev.door_always, ev.door_show], [false, true]);
+  assert.deepEqual((await full(ev)).types.map((t) => t.door_price), [120, 130, null]);
+  assert.equal('door_from' in (await full(ev)), false);
+  const seats = seatsOf(2);
+  await call('admin', 'save_event', [asInput(ev, { seats, door_show: false })]);
+  const hidden = await full(ev);
+  assert.deepEqual(hidden.types.map((t) => t.door_price), [null, null, null]);
+  const d = await desk(ev);
+  assert.deepEqual(d.types.map((t) => [t.price, t.door_price]), [[100, 120], [150, 130], [80, null]]);
+  assert.deepEqual({ ...d, now: 0, types: 0, door_from: 0 }, { ...hidden, now: 0, types: 0, door_from: 0 });
+  // sent without the new fields
+  const { door_always, door_show, ...old } = asInput(ev, { seats });
+  await call('admin', 'save_event', [{ ...old, types: old.types.map(({ door_price, ...t }) => t) }]);
+  const kept = await call('admin', 'admin_event', [ev.id]);
+  assert.deepEqual([kept.types.map((t) => t.door_price), kept.door_always, kept.door_show], [[120, 130, null], false, false]);
+  await db.query('update private.site_rebuild set changed_at = null');
+  await call('admin', 'save_event', [asInput(kept, { seats, types: kept.types.map((t) => ({ ...t, door_price: null })) })]);
+  assert.notEqual((await one('select changed_at from private.site_rebuild')).changed_at, null);
+  assert.deepEqual((await desk(ev)).types.map((t) => t.door_price), [null, null, null]);
+  assert.equal(await call('cashier', 'staff_event', ['no-such-event']), null);
+  await rejects(call('anon', 'staff_event', [ev.slug]), /permission denied/);
+});
+
+test('door: the desk page and the database count the same', async () => {
+  await noSales();
+  const priced = [[100, 120], [99.99, 60.5], [33.33, null], [0, 10]].map(([price, door_price], i) => ({ ...eventInput().types[0], name: { ru: `T${i}` }, price, door_price, sort: i }));
+  const ev = await makeEvent({ slug: 'door-cross', types: priced, door_always: true });
+  for (const [c, x] of [['Y-P15', { percent: 15 }], ['Y-A50', { amount: 50 }]]) await promo(c, x);
+  let seed = 11, sale = 0;
+  const rnd = (n) => Math.floor((seed = (seed * 48271) % 2147483647) / 2147483647 * n);
+  for (let n = 0; n < 60; n++) {
+    if (n % 6 === 0) {
+      await noSales();
+      for (let i = 0; i < 1 + rnd(3); i++) await addSale({ percent: 10 + rnd(60), event_id: ev.id, min_qty: 1 + rnd(3), type_ids: rnd(2) ? [] : ev.types.filter(() => rnd(2)).map((t) => t.id), max_tickets: rnd(2) ? null : 1 + rnd(4) });
+    }
+    const f = atDoor(await desk(ev), Date.now());
+    const qty = f.types.map(() => rnd(3));
+    if (!qty.some(Boolean)) qty[2] = 1;
+    const code = [null, null, 'Y-P15', 'Y-A50'][rnd(4)];
+    const want = priceOrder(f.types.flatMap((t, i) => Array(qty[i]).fill({ type: t.id, price: t.price })), f.sales,
+      code && { code, percent: code === 'Y-P15' ? 15 : null, amount: code === 'Y-A50' ? 50 : null }, Date.now());
+    const o = await sell(ev, { items: f.types.map((t, i) => ({ type: t.id, qty: qty[i] })).filter((x) => x.qty), ...(code ? { promo: code } : {}), expect: want.total });
+    sale += want.by === 'sale';
+    assert.deepEqual(sums(o), [want.subtotal, want.discount, want.total], `cart ${n}`);
+  }
+  assert.ok(sale > 5, String(sale));
+  await noSales();
 });

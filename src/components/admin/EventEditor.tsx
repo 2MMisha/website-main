@@ -22,18 +22,20 @@ export const loadHalls = () => Promise.all([
 
 export function EventEditor({ id }: { id: string | null }) {
   const data = useLoad(async () => {
-    const [event, halls, settings] = await Promise.all([
+    const [event, halls, settings, door] = await Promise.all([
       id ? adminEvent(id) : null,
       loadHalls(),
       table('settings').select('pay_note').eq('id', 1).maybeSingle(),
+      // The site is published before the database file with the door price is pasted.
+      table('events').select('door_always').limit(1),
     ]);
-    return { draft: event ? toDraft(event) : emptyDraft(), orders: event ? event.stats.sold : 0, sold: event?.types ?? [], ...halls, common: (settings.data?.pay_note ?? {}) as L10n };
+    return { draft: event ? toDraft(event) : emptyDraft(), orders: event ? event.stats.sold : 0, sold: event?.types ?? [], ...halls, common: (settings.data?.pay_note ?? {}) as L10n, hasDoor: !door.error };
   }, [id]);
   if (!data.data) return <Loading state={data} />;
   return <Editor {...data.data} />;
 }
 
-function Editor({ draft: initial, orders, sold, halls, layouts, common }: { draft: Draft; orders: number; sold: { id: string; sold: number }[]; halls: Hall[]; layouts: Layout[]; common: L10n }) {
+function Editor({ draft: initial, orders, sold, halls, layouts, common, hasDoor }: { draft: Draft; orders: number; sold: { id: string; sold: number }[]; halls: Hall[]; layouts: Layout[]; common: L10n; hasDoor: boolean }) {
   const [d, setD] = useState(initial);
   const [saved, setSaved] = useState(() => JSON.stringify(initial));
   const [errors, setErrors] = useState<Errors>({});
@@ -129,7 +131,7 @@ function Editor({ draft: initial, orders, sold, halls, layouts, common }: { draf
     }));
   };
   const setMode = (mode: Draft['mode']) => {
-    const untouched = (t: PlainType) => !t.id && !t.price && !t.capacity;
+    const untouched = (t: PlainType) => !t.id && !t.price && !t.door && !t.capacity;
     set({ mode, types: mode === 'hall' ? d.types.filter((t) => !untouched(t)) : d.types.length ? d.types : [newType({ ru: 'Входной билет', en: 'Entry ticket', he: 'כרטיס כניסה' })] });
   };
 
@@ -148,6 +150,7 @@ function Editor({ draft: initial, orders, sold, halls, layouts, common }: { draf
     setUploading(false);
   };
 
+  const doorHint = 'Пусто — как на сайте.';
   const typeRow = (t: PlainType, i: number) => {
     const change = (patch: Partial<PlainType>) => set({ types: d.types.map((x) => (x.ui === t.ui ? { ...x, ...patch } : x)) });
     const n = soldOf(t.id);
@@ -161,8 +164,9 @@ function Editor({ draft: initial, orders, sold, halls, layouts, common }: { draf
             </Field>
           ))}
         </div>
-        <div class="ad-grid ad-grid-3">
+        <div class={`ad-grid ${hasDoor ? 'ad-grid-4' : 'ad-grid-3'}`}>
           <Field label="Цена, ₪"><input inputMode="decimal" value={t.price} onInput={(e) => change({ price: val(e) })} /></Field>
+          {hasDoor && <Field label="Цена на месте, ₪" hint={doorHint}><input inputMode="decimal" value={t.door} onInput={(e) => change({ door: val(e) })} /></Field>}
           <Field label="Лимит, штук" hint="Пусто — без лимита."><input inputMode="numeric" value={t.capacity} onInput={(e) => change({ capacity: val(e) })} /></Field>
           <div class="ad-actions ad-end">
             <button type="button" class="ad-btn ad-btn-quiet" disabled={n > 0} title={n ? 'Есть проданные билеты' : ''} onClick={() => set({ types: d.types.filter((x) => x.ui !== t.ui) })}>Убрать</button>
@@ -174,6 +178,7 @@ function Editor({ draft: initial, orders, sold, halls, layouts, common }: { draf
   };
 
   const zones = d.mode === 'hall' && d.plan ? planZones(d.plan) : [];
+  const doorSet = d.types.some((t) => t.door.trim()) || zones.some((z) => z.used && d.zoneDoor[z.zone.key]?.trim());
   const problems = d.mode === 'hall' && d.plan ? checkPlan(d.plan) : [];
   const hallLayouts = layouts.filter((l) => l.hall_id === d.hall_id);
   const slug = slugOf(d);
@@ -277,11 +282,12 @@ function Editor({ draft: initial, orders, sold, halls, layouts, common }: { draf
                 {problems.length > 0 && <ul class="ad-note ad-note-bad">{problems.map((p, i) => <li key={i}>{problemText(p, d.plan!)}</li>)}</ul>}
                 <h3>Цены по зонам</h3>
                 {zones.filter((z) => z.used).map(({ zone, places }) => (
-                  <div class={`ad-zone${errors[`zone:${zone.key}`] ? ' ad-bad' : ''}`} key={zone.key}>
+                  <div class={`ad-zone${hasDoor ? ' ad-zone-door' : ''}${errors[`zone:${zone.key}`] ? ' ad-bad' : ''}`} key={zone.key}>
                     <span class="ad-swatch" style={{ background: zone.color }} aria-hidden="true" />
                     <span class="ad-zone-name"><strong>{tr(zone.name, 'ru') || 'Зона без названия'}</strong>
                       <span class="ad-muted">{zone.kind === 'seats' ? 'сидячие места' : 'входные, без мест'}: {places}{soldOf(d.zoneId[zone.key]) ? `, продано ${soldOf(d.zoneId[zone.key])}` : ''}</span></span>
                     <Field label="Цена, ₪" error={errors[`zone:${zone.key}`]}><input inputMode="decimal" value={d.zonePrice[zone.key] ?? ''} onInput={(e) => set({ zonePrice: { ...d.zonePrice, [zone.key]: val(e) } })} /></Field>
+                    {hasDoor && <Field label="Цена на месте, ₪"><input inputMode="decimal" placeholder="как на сайте" value={d.zoneDoor[zone.key] ?? ''} onInput={(e) => set({ zoneDoor: { ...d.zoneDoor, [zone.key]: val(e) } })} /></Field>}
                   </div>
                 ))}
               </>
@@ -292,6 +298,17 @@ function Editor({ draft: initial, orders, sold, halls, layouts, common }: { draf
         {d.mode === 'hall' && <h3>Билеты без места, дополнительно к схеме</h3>}
         {d.types.map(typeRow)}
         <div class="ad-actions"><button type="button" class="ad-btn" onClick={() => set({ types: [...d.types, newType()] })}>Добавить тип билета</button></div>
+        {doorSet && (
+          <fieldset class="ad-type">
+            <legend>Цена на месте</legend>
+            <p class="ad-hint">Для тех, кто пришёл без билета и покупает в кассе. Кто заказал на сайте, платит цену своего заказа. Распродажи на цену на месте не действуют, промокоды действуют.</p>
+            <div class="ad-choice" role="radiogroup" aria-label="Когда действует">
+              <label><input type="radio" name="door" checked={!d.door_always} onChange={() => set({ door_always: false })} /> Только в день мероприятия</label>
+              <label><input type="radio" name="door" checked={d.door_always} onChange={() => set({ door_always: true })} /> Всегда, при любой продаже в кассе</label>
+            </div>
+            <label class="ad-check"><input type="checkbox" checked={d.door_show} onChange={(e) => set({ door_show: checked(e) })} /> Показывать на странице мероприятия</label>
+          </fieldset>
+        )}
         <Field cls="ad-short" label="Всего мест на мероприятии" error={errors.capacity} hint="Общий лимит на все билеты. Пусто — без общего лимита."><input inputMode="numeric" value={d.capacity} onInput={(e) => set({ capacity: val(e) })} /></Field>
       </section>
 

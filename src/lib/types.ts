@@ -124,6 +124,7 @@ export interface TicketType {
   kind: 'entry' | 'seat';
   name: L10n;
   price: number;
+  door_price?: number | null; // sold at the desk; visitors get it only when the event shows it
   color: string;
   left: number | null; // null = no limit; never above 50 (then "many")
 }
@@ -142,6 +143,7 @@ export interface EventFull extends EventCard {
   sales?: PublicSale[]; // running now, oldest first; missing with an old database
   seats: PublicSeat[];
   signup_url: string | null; // etude events: the button leads here
+  door_from?: string | null; // only from staff_event: when the door prices start, null = always
 }
 
 // ---------- Ordering ----------
@@ -181,6 +183,7 @@ export interface TicketView {
   seat_key?: string | null; // the seat in the event's plan
   price: number;
   amount: number; // after the discount
+  at_door?: boolean; // sold at the door price
   paid: boolean;
   entered_at: string | null;
   status: 'valid' | 'cancelled';
@@ -253,7 +256,8 @@ export interface AdminEvent {
   hall_id: string | null; layout_id: string | null; plan: Plan | null;
   capacity: number | null; max_per_order: number;
   sales_open: boolean; sales_until: string | null; pay_note: L10n;
-  types: { id: string; zone: string | null; kind: 'entry' | 'seat'; name: L10n; price: number; capacity: number | null; color: string; sort: number; sold: number }[];
+  door_always?: boolean; door_show?: boolean; // the door price: always or from the day of the event; shown to visitors or not
+  types: { id: string; zone: string | null; kind: 'entry' | 'seat'; name: L10n; price: number; door_price?: number | null; capacity: number | null; color: string; sort: number; sold: number }[];
   sold_seats: string[]; // seat keys with a valid ticket
   stats: { sold: number; paid: number; entered: number; revenue: number; due: number };
 }
@@ -272,7 +276,7 @@ export interface Sale {
 // `seats` comes from planSeats(plan) (only for seat zones).
 export interface SaveEvent extends Omit<AdminEvent, 'id' | 'types' | 'sold_seats' | 'stats'> {
   id: string | null;
-  types: { id: string | null; zone: string | null; kind: 'entry' | 'seat'; name: L10n; price: number; capacity: number | null; color: string; sort: number }[];
+  types: { id: string | null; zone: string | null; kind: 'entry' | 'seat'; name: L10n; price: number; door_price: number | null; capacity: number | null; color: string; sort: number }[];
   seats: { key: string; zone: string; place: 'row' | 'table'; row: string; seat: string; off: boolean }[];
 }
 export interface Payment {

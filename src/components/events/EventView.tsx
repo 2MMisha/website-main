@@ -206,7 +206,12 @@ export default function EventView({ lang, initial, builtAt }: { lang: Lang; init
                       {event.types.map((type) => (
                         <li key={type.id}>
                           <span class="ev-swatch" style={{ background: type.color }} />
-                          <span dir="auto">{tr(type.name, lang)}</span>
+                          <span dir="auto">
+                            {tr(type.name, lang)}
+                            {(state === 'open' || state === 'closed') && type.door_price != null && type.door_price !== type.price && (
+                              <small class="ev-door">{t.atDoor(type.door_price ? money(type.door_price) : t.free)}</small>
+                            )}
+                          </span>
                           {state === 'open' && type.left !== null && type.left <= 10 && (
                             <em>{type.left > 0 ? t.left(type.left) : t.none}</em>
                           )}

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { discountOf, priceOrder, salePrice } from '../src/lib/price.ts';
+import { atDoor, discountOf, priceOrder, salePrice } from '../src/lib/price.ts';
 
 const NOW = Date.parse('2027-01-01T10:00:00Z');
 const sale = (more = {}) => ({ id: 's1', name: {}, percent: 20, amount: null, price: null, types: [], min_qty: 1, per_order: null, left: null, ends_at: null, ...more });
@@ -51,4 +51,13 @@ test('the price tag of a type', () => {
   assert.equal(salePrice(type, [sale(), sale({ id: 's2', percent: 25 })], NOW).price, 75);
   assert.equal(salePrice(type, [sale({ min_qty: 2 })], NOW), null);
   assert.equal(salePrice(type, undefined, NOW), null);
+});
+
+test('the desk: door prices from their hour on, and no sales on them', () => {
+  const ev = (more = {}) => ({ types: [{ id: 'a', price: 100, door_price: 120 }, { id: 'b', price: 80, door_price: null }], sales: [sale(), sale({ id: 's2', types: ['a'] })], door_from: '2027-01-01T10:00:00Z', ...more });
+  const on = atDoor(ev(), NOW);
+  assert.deepEqual([on.types.map((x) => x.price), on.sales.map((s) => [s.id, s.types])], [[120, 80], [['s1', ['b']]]]);
+  assert.deepEqual(atDoor(ev({ door_from: null }), NOW).types.map((x) => x.price), [120, 80]);
+  assert.deepEqual(atDoor(ev({ types: [{ id: 'a', price: 100, door_price: 0 }] }), NOW).types.map((x) => x.price), [0]);
+  for (const same of [ev({ door_from: '2027-01-01T10:00:01Z' }), ev({ door_from: undefined }), ev({ types: [{ id: 'a', price: 100 }] })]) assert.equal(atDoor(same, NOW), same);
 });
