@@ -3,7 +3,7 @@ import { useEffect, useState } from 'preact/hooks';
 import { dateTime, money, tr } from '../../lib/format';
 import { adminEvents, checkMail, db, pushNow, retryMails } from '../../lib/api';
 import type { L10n } from '../../lib/types';
-import type { Lang } from '../../lib/config';
+import { ONESIGNAL_APP, type Lang } from '../../lib/config';
 import { L10nFields } from './L10nFields';
 import { PrintButton } from '../print/PrintButton';
 import { SAMPLE } from '../print/sample';
@@ -12,7 +12,7 @@ import { pushBarrier, pushBlocked, pushOff, pushOn, pushSdk } from './push';
 import { Act, Field, Loading, toast, useGuard, useLoad, val } from './ui';
 
 interface Row { pay_note: L10n; mail_ready: boolean; rebuild_ready: boolean }
-interface Push { appId: string; ready: boolean; last: Sent | null }
+interface Push { ready: boolean; last: Sent | null }
 interface Sent { status: 'new' | 'sending' | 'sent' | 'failed' | 'off'; error: string | null; created_at: string }
 
 /** The site is published before the database change is pasted: then there is nothing of push yet. */
@@ -27,9 +27,11 @@ async function loadPush(): Promise<Push | null> {
     throw new Error(error.message);
   }
   const row = s.data as { push_app_id: string; push_ready: boolean };
+  // The database sends with the App ID from its settings: put the site's one there.
+  if (row.push_app_id !== ONESIGNAL_APP) await run(table('settings').update({ push_app_id: ONESIGNAL_APP }).eq('id', 1)).catch(() => {});
   // The newest one that was sent or has something to say.
   const last = (out.data as Sent[]).find((m) => m.status === 'sent' || m.error) ?? null;
-  return { appId: row.push_app_id ?? '', ready: row.push_ready, last };
+  return { ready: row.push_ready, last };
 }
 
 export function Settings() {
@@ -69,8 +71,7 @@ function SettingsForm({ row, mails, push, reload }: { row: Row; mails: Mail[]; p
   const [saved, setSaved] = useState(() => JSON.stringify(row.pay_note ?? {}));
   const [lang, setLang] = useState<Lang>('ru');
   const dirty = JSON.stringify(note) !== saved;
-  const [appDirty, setAppDirty] = useState(false);
-  useGuard(dirty || appDirty);
+  useGuard(dirty);
   return (
     <>
       <div class="ad-head"><h1>Настройки</h1></div>
@@ -84,7 +85,7 @@ function SettingsForm({ row, mails, push, reload }: { row: Row; mails: Mail[]; p
           }}>Сохранить</Act>
         </div>
       </section>
-      <NotifyCard push={push} reload={reload} onDirty={setAppDirty} />
+      <NotifyCard push={push} reload={reload} />
       <section class="ad-card">
         <h2>Принтер билетов 58 мм</h2>
         <p>Напечатайте пробный билет, чтобы проверить принтер. Заказ при этом не создаётся, по пробному билету войти нельзя.</p>
@@ -127,8 +128,6 @@ function SettingsForm({ row, mails, push, reload }: { row: Row; mails: Mail[]; p
 }
 
 // ---------- Push notifications ----------
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
-
 function pushTrouble(last: Sent | null): string {
   const e = last && last.status !== 'sent' ? last.error : null;
   if (!e) return '';
@@ -137,49 +136,37 @@ function pushTrouble(last: Sent | null): string {
   return `Ответ сервиса: ${e}`;
 }
 
-function NotifyCard({ push, reload, onDirty }: { push: Push | null; reload: () => void; onDirty: (on: boolean) => void }) {
+function NotifyCard({ push, reload }: { push: Push | null; reload: () => void }) {
   return (
     <section class="ad-card">
       <h2>Уведомления</h2>
       <p>Каждый день в 23:00, если впереди есть мероприятия: сколько билетов продано за день и всего.</p>
-      {push ? <NotifySetup push={push} reload={reload} onDirty={onDirty} /> : <p class="ad-state">Сначала вставьте в Supabase файл с уведомлениями.</p>}
+      {push ? <NotifySetup push={push} reload={reload} /> : <p class="ad-state">Сначала вставьте в Supabase файл с уведомлениями.</p>}
     </section>
   );
 }
 
-function NotifySetup({ push, reload, onDirty }: { push: Push; reload: () => void; onDirty: (on: boolean) => void }) {
-  const [appId, setAppId] = useState(push.appId);
-  const [error, setError] = useState('');
-  const dirty = appId.trim().toLowerCase() !== push.appId;
-  useEffect(() => { onDirty(dirty); }, [dirty]);
+function NotifySetup({ push, reload }: { push: Push; reload: () => void }) {
+  const [asking, setAsking] = useState(!push.ready);
+  // The key may have been added since the last check: look again before saying that there is none.
+  useEffect(() => {
+    if (!push.ready) checkMail().then(reload).catch(() => {}).finally(() => setAsking(false));
+  }, []);
   const trouble = pushTrouble(push.last);
   return (
     <>
-      <Field label="OneSignal App ID" error={error} hint="OneSignal → Settings → Keys & IDs.">
-        <input value={appId} autocomplete="off" autocapitalize="off" spellcheck={false} onInput={(e) => { setAppId(val(e)); setError(''); }} />
-      </Field>
-      <div class="ad-actions">
-        <Act done="App ID сохранён" disabled={!dirty} run={async () => {
-          const id = appId.trim().toLowerCase();
-          if (id && !UUID.test(id)) { setError('Проверьте App ID: он выглядит как 1234abcd-12ab-34cd-56ef-1234567890ab.'); return false; }
-          await run(table('settings').update({ push_app_id: id }).eq('id', 1));
-          setAppId(id);
-          await reload();
-        }}>Сохранить App ID</Act>
-      </div>
-      {!push.appId && <p class="ad-state">Уведомления ещё не настроены: вставьте App ID из OneSignal и сохраните.</p>}
-      {!push.ready && (
+      {!push.ready && (asking ? <p class="ad-muted"><span class="ad-spin" aria-hidden="true" /> Проверяем ключ OneSignal…</p> : (
         <>
           <p class="ad-state">Ключ OneSignal не подключён. Supabase → Edge Functions → Secrets: добавьте секрет с именем ONESIGNAL_API_KEY.</p>
           <div class="ad-actions"><Act done="Проверено" run={async () => { await checkMail(); await reload(); }}>Проверить ещё раз</Act></div>
         </>
-      )}
-      {push.appId && <Device key={push.appId} appId={push.appId} />}
+      ))}
+      <Device />
       {trouble && <p class="ad-state">Последнее уведомление не ушло. {trouble}</p>}
       <div class="ad-actions">
-        <Act disabled={!push.appId || !push.ready} title={push.appId && push.ready ? '' : 'Сначала сохраните App ID и подключите ключ'} run={async () => {
+        <Act disabled={!push.ready} title={push.ready ? '' : 'Сначала подключите ключ'} run={async () => {
           const r = await pushNow();
-          toast(r.ok ? 'Уведомление отправляется. Оно придёт в течение минуты.' : 'Сначала сохраните App ID.', !r.ok);
+          toast(r.ok ? 'Уведомление отправляется. Оно придёт в течение минуты.' : 'Обновите страницу и попробуйте ещё раз.', !r.ok);
           if (r.ok) setTimeout(reload, 6000);
         }}>Прислать итоги сейчас</Act>
       </div>
@@ -188,7 +175,8 @@ function NotifySetup({ push, reload, onDirty }: { push: Push; reload: () => void
 }
 
 /** This browser: whether notifications come here, and the button to turn them on or off. */
-function Device({ appId }: { appId: string }) {
+function Device() {
+  const appId = ONESIGNAL_APP;
   const barrier = pushBarrier();
   const [on, setOn] = useState<boolean>(); // unknown while OneSignal loads
   const [error, setError] = useState('');
