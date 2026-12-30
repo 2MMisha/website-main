@@ -1,5 +1,6 @@
--- The price at the door: a ticket sold at the desk can cost more or less than on the site.
--- It is on from the day of the event, or always (events.door_always). Sales do not touch it, a promo code does.
+-- Prices that depend on when and where a ticket is sold: "from 25 January on the site and at the desk",
+-- "on the day of the event at the desk". Of the prices that have started for this place the one that started last counts.
+-- Sales work on a price like on the usual one, only a price for the desk alone gets no sale; promo codes work everywhere.
 -- Safe to run more than once. Goes after 20261229230000_sales.sql; if that one is run again, run this one again too.
 
 do $$ begin
@@ -8,28 +9,115 @@ do $$ begin
   end if;
 end $$;
 
-alter table public.ticket_types add column if not exists door_price numeric(10, 2) check (door_price >= 0); -- null = as on the site
-alter table public.events add column if not exists door_always boolean not null default false; -- false = from the day of the event
-alter table public.events add column if not exists door_show boolean not null default true; -- visitors see it on the event's page
-alter table public.tickets add column if not exists at_door boolean not null default false; -- sold at the door price
+-- [{when: now | day | at, at: time or null, place: desk | site | both, show: boolean}]
+alter table public.events add column if not exists price_rules jsonb not null default '[]';
+-- The price of this type for each rule of the event, by position; null = this rule does not change it.
+alter table public.ticket_types add column if not exists prices jsonb not null default '[]';
+alter table public.tickets add column if not exists at_door boolean not null default false; -- sold at a price for the desk alone
 
--- When the door price starts; null = always. The day begins at midnight in Israel; doors of a late party open the evening before.
-create or replace function private.door_from(p_event public.events) returns timestamptz
-language sql immutable set search_path = '' as $$
-  select case when not p_event.door_always then
-    least(date_trunc('day', p_event.starts_at at time zone 'Asia/Jerusalem') at time zone 'Asia/Jerusalem',
-          p_event.starts_at - interval '6 hours') end
-$$;
+-- An earlier version of this file had one price at the door: it becomes a rule.
+do $$ begin
+  if exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'ticket_types' and column_name = 'door_price') then
+    execute $q$ update public.ticket_types y set prices = jsonb_build_array(y.door_price) from public.events e
+                 where e.id = y.event_id and e.price_rules = '[]' and y.door_price is not null $q$;
+    execute $q$ update public.events e set price_rules = jsonb_build_array(jsonb_build_object(
+                   'when', case when e.door_always then 'now' else 'day' end, 'at', null, 'place', 'desk', 'show', e.door_show))
+                 where e.price_rules = '[]' and exists (select 1 from public.ticket_types y where y.event_id = e.id and y.door_price is not null) $q$;
+    alter table public.ticket_types drop column door_price;
+    alter table public.events drop column door_always, drop column door_show;
+  end if;
+end $$;
+drop function if exists private.door_open(public.events);
+drop function if exists private.door_from(public.events);
 
-create or replace function private.door_open(p_event public.events) returns boolean
+-- =====================================================================
+-- Which price
+-- =====================================================================
+-- When a rule starts. The day of the event begins at midnight in Israel; the doors of a late party open the evening before.
+create or replace function private.rule_from(p_event public.events, p_rule jsonb) returns timestamptz
 language sql stable set search_path = '' as $$
-  select p_event.door_always or coalesce(private.door_from(p_event) <= now(), false)
+  select case p_rule ->> 'when'
+    when 'now' then '-infinity'::timestamptz
+    when 'at' then (p_rule ->> 'at')::timestamptz
+    when 'day' then least(date_trunc('day', p_event.starts_at at time zone 'Asia/Jerusalem') at time zone 'Asia/Jerusalem',
+                          p_event.starts_at - interval '6 hours') end
 $$;
+
+-- The rules that change the price of this type at the desk or on the site.
+create or replace function private.price_rules(p_event public.events, p_type public.ticket_types, p_desk boolean)
+returns table (at timestamptz, price numeric, rule jsonb, n bigint)
+language sql stable set search_path = '' as $$
+  select private.rule_from(p_event, x.rule), (p_type.prices ->> (x.n - 1)::int)::numeric, x.rule, x.n
+    from jsonb_array_elements(p_event.price_rules) with ordinality x(rule, n)
+   where p_type.prices ->> (x.n - 1)::int is not null
+     and x.rule ->> 'place' in ('both', case when p_desk then 'desk' else 'site' end)
+$$;
+
+-- What a ticket costs at a moment. Of two that start together the one for this place alone counts, then the later in the list.
+-- price.ts (priceOf) counts the same for the table in the event editor. door: a price for the desk alone.
+create or replace function private.price_now(p_event public.events, p_type public.ticket_types, p_desk boolean,
+  p_at timestamptz default now(), out price numeric, out door boolean, out show boolean)
+language sql stable set search_path = '' as $$
+  select coalesce(r.price, p_type.price), coalesce(r.rule ->> 'place' = 'desk', false), coalesce((r.rule ->> 'show')::boolean, true)
+    from (values (1)) one
+    left join lateral (select * from private.price_rules(p_event, p_type, p_desk) x where x.at <= p_at
+                        order by x.at desc, x.rule ->> 'place' = 'both', x.n desc limit 1) r on true
+$$;
+
+-- What visitors are told, when the owner shows it: the site prices to come, and the price of the desk where it is another one
+-- (at = null: already on).
+create or replace function private.prices_later(p_event public.events, p_type public.ticket_types) returns jsonb
+language sql stable set search_path = '' as $$
+  select coalesce(jsonb_agg(jsonb_build_object('at', l.at, 'price', l.price, 'desk', l.desk) order by l.desk, l.at nulls first), '[]'::jsonb)
+    from (
+      select r.at, n.price, false as desk
+        from (select distinct x.at from private.price_rules(p_event, p_type, false) x where x.at > now()) r
+       cross join lateral private.price_now(p_event, p_type, false, r.at) n
+       cross join lateral private.price_now(p_event, p_type, false, r.at - interval '1 microsecond') b
+       where n.show and n.price <> b.price
+      union all
+      select nullif(r.at, now()), n.price, true
+        from (select now() as at union select x.at from private.price_rules(p_event, p_type, true) x where x.at > now()) r
+       cross join lateral private.price_now(p_event, p_type, true, r.at) n
+       cross join lateral private.price_now(p_event, p_type, false, r.at) s
+       where n.door and n.show and n.price <> s.price
+    ) l
+$$;
+
+-- What the admin page sends, checked: a wrong time or price must not reach the pages.
+create or replace function private.clean_rules(p jsonb) returns jsonb
+language plpgsql stable set search_path = '' as $$
+declare r jsonb; v_out jsonb := '[]';
+begin
+  if jsonb_typeof(p) is distinct from 'array' or jsonb_array_length(p) > 20 then raise exception 'bad_rule'; end if;
+  for r in select * from jsonb_array_elements(p) loop
+    if coalesce(r ->> 'when', '') not in ('now', 'day', 'at') or coalesce(r ->> 'place', '') not in ('desk', 'site', 'both')
+       or (r ->> 'when' = 'at' and coalesce(r ->> 'at', '') = '') then
+      raise exception 'bad_rule';
+    end if;
+    v_out := v_out || jsonb_build_array(jsonb_build_object('when', r ->> 'when',
+      'at', case when r ->> 'when' = 'at' then (r ->> 'at')::timestamptz end,
+      'place', r ->> 'place', 'show', coalesce((r ->> 'show')::boolean, true)));
+  end loop;
+  return v_out;
+end $$;
+
+create or replace function private.clean_prices(p jsonb, p_rules jsonb) returns jsonb
+language plpgsql immutable set search_path = '' as $$
+declare v_out jsonb := '[]'; v numeric;
+begin
+  for i in 0..jsonb_array_length(p_rules) - 1 loop
+    v := round((case when jsonb_typeof(p) = 'array' then p end ->> i)::numeric, 2);
+    if v < 0 or v >= 100000000 then raise exception 'bad_price'; end if;
+    v_out := v_out || jsonb_build_array(v);
+  end loop;
+  return v_out;
+end $$;
 
 -- =====================================================================
 -- Selling
 -- =====================================================================
--- As in the sales file; a ticket at the door price gets no sale.
+-- As in the sales file; a ticket at a price for the desk alone gets no sale.
 create or replace function private.sale_lines(p_event uuid, p_lines jsonb) returns jsonb
 language plpgsql stable security definer set search_path = '' as $$
 declare
@@ -59,7 +147,7 @@ begin
   return v_out;
 end $$;
 
--- As in the sales file, now with the door price.
+-- As in the sales file, now with the price of this moment and place.
 create or replace function private.make_order(p jsonb, p_staff uuid) returns jsonb
 language plpgsql security definer set search_path = '' as $$
 declare
@@ -95,7 +183,6 @@ declare
   v_code text;
   v_token text;
   v_short text;
-  v_door boolean := false;     -- sold at the desk while the door price is on
   v_constraint text;
   r record;
   e jsonb;
@@ -135,8 +222,6 @@ begin
     return private.fail('closed');
   end if;
 
-  v_door := p_staff is not null and private.door_open(v_event);
-
   if jsonb_typeof(v_items) <> 'array' or jsonb_typeof(v_seats) <> 'array' then return private.fail('empty'); end if;
   if jsonb_array_length(v_items) > 100 or jsonb_array_length(v_seats) > 100 then return private.fail('too_many'); end if;
   for e in select * from jsonb_array_elements(v_items) loop
@@ -159,8 +244,8 @@ begin
       return private.fail('no_places', to_jsonb(k));
     end if;
   end loop;
-  for r in select y.id, y.name, coalesce(d.price, y.price) as price, d.price is not null as door
-             from public.ticket_types y cross join lateral (select case when v_door then y.door_price end as price) d
+  for r in select y.id, y.name, n.price, n.door
+             from public.ticket_types y cross join lateral private.price_now(v_event, y, p_staff is not null) n
             where y.event_id = v_event.id and v_qty ? y.id::text order by y.sort, y.id loop
     for i in 1..(v_qty ->> r.id::text)::int loop
       v_lines := v_lines || jsonb_build_array(jsonb_build_object('type', r.id, 'name', r.name, 'price', (r.price * 100)::bigint)
@@ -172,11 +257,10 @@ begin
   -- Seats.
   for e in select * from jsonb_array_elements(v_seats) loop
     k := e #>> '{}';
-    select s.id seat_id, s.place, s.row_label, s.seat_label, s.blocked, y.id type_id, y.name,
-           coalesce(d.price, y.price) as price, d.price is not null as door
+    select s.id seat_id, s.place, s.row_label, s.seat_label, s.blocked, y.id type_id, y.name, n.price, n.door
       into r
       from public.event_seats s join public.ticket_types y on y.id = s.type_id
-      cross join lateral (select case when v_door then y.door_price end as price) d
+      cross join lateral private.price_now(v_event, y, p_staff is not null) n
      where s.event_id = v_event.id and s.key = k and y.kind = 'seat' and not y.removed;
     if not found or r.blocked or k = any (v_keys)
        or exists (select 1 from public.tickets t where t.seat_id = r.seat_id and t.status = 'valid') then
@@ -300,25 +384,34 @@ begin
   return jsonb_build_object('ok', true, 'id', v_order, 'token', v_token, 'code', v_code);
 end $$;
 
--- The event for the desk: what visitors see, with the door prices also when they are hidden from visitors.
-create or replace function public.staff_event(p_slug text) returns jsonb
-language plpgsql stable security definer set search_path = '' as $$
-declare v public.events; v_out jsonb;
-begin
-  perform private.require('admin', 'cashier');
-  v_out := public.public_event(p_slug);
-  if v_out is null then return null; end if;
-  select * into v from public.events e where e.slug = p_slug;
-  return v_out || jsonb_build_object(
-    'door_from', private.door_from(v),
-    'types', coalesce((select jsonb_agg(x.value || jsonb_build_object('door_price', y.door_price) order by x.ordinality)
-      from jsonb_array_elements(v_out -> 'types') with ordinality x
-      join public.ticket_types y on y.id = (x.value ->> 'id')::uuid), '[]'::jsonb));
-end $$;
-
 -- =====================================================================
 -- Shapes, and saving an event
 -- =====================================================================
+create or replace function private.card_json(p_event public.events) returns jsonb
+language sql stable security definer set search_path = '' as $$
+  with types as (
+    select y.id, ((private.price_now(p_event, y, false)).price * 100)::bigint as price from public.ticket_types y
+     where y.event_id = p_event.id and not y.removed
+  ), offers as (
+    select t.id as type_id, t.price, private.sale_saving(s, t.price) as off, s.id, s.name, s.ends_at, s.created_at
+      from types t
+      cross join private.sales_shown(p_event) s
+     where s.min_qty = 1 and (cardinality(s.type_ids) = 0 or t.id = any (s.type_ids))
+  ), now_costs as (
+    select t.price, t.price - coalesce((select max(o.off) from offers o where o.type_id = t.id), 0) as cost from types t
+  )
+  select jsonb_build_object(
+    'source', '2m', 'id', p_event.id, 'slug', p_event.slug, 'title', p_event.title, 'summary', p_event.summary,
+    'place', p_event.place, 'address', p_event.address, 'starts_at', p_event.starts_at, 'ends_at', p_event.ends_at,
+    'poster', p_event.poster, 'poster_small', p_event.poster_small,
+    'price_from', coalesce(round(min(c.cost) / 100.0, 2), 0), 'price_to', coalesce(round(max(c.cost) / 100.0, 2), 0),
+    'full_from', coalesce(round(min(c.price) / 100.0, 2), 0),
+    'sale', (select jsonb_build_object('name', o.name, 'off', div(o.off * 100, o.price)::int, 'ends_at', o.ends_at)
+               from offers o where o.off > 0 order by o.off::numeric / o.price desc, o.created_at, o.id limit 1),
+    'state', private.event_state(p_event))
+  from now_costs c
+$$;
+
 create or replace function public.public_event(p_slug text) returns jsonb
 language plpgsql stable security definer set search_path = '' as $$
 declare v public.events;
@@ -330,8 +423,7 @@ begin
     'description', v.description, 'map_url', v.map_url, 'max_per_order', v.max_per_order,
     'pay_note', private.pay_note(v.pay_note), 'plan', v.plan, 'signup_url', null,
     'types', coalesce((select jsonb_agg(jsonb_build_object(
-          'id', y.id, 'zone', y.zone, 'kind', y.kind, 'name', y.name, 'price', y.price, 'color', y.color,
-          'door_price', case when v.door_show then y.door_price end,
+          'id', y.id, 'zone', y.zone, 'kind', y.kind, 'name', y.name, 'price', (private.price_now(v, y, false)).price, 'later', private.prices_later(v, y), 'color', y.color,
           'left', (select case when l.n is null then null else least(l.n, 50) end
                      from (select private.type_left(y, v) as n) l))
         order by y.sort, y.id)
@@ -353,6 +445,26 @@ begin
         order by s.key)
       from public.event_seats s join public.ticket_types y on y.id = s.type_id and not y.removed
      where s.event_id = v.id), '[]'::jsonb));
+end $$;
+
+-- The event for the desk: what visitors see, with the prices of the desk. door: this price is for the desk alone.
+create or replace function public.staff_event(p_slug text) returns jsonb
+language plpgsql stable security definer set search_path = '' as $$
+declare v public.events; v_out jsonb;
+begin
+  perform private.require('admin', 'cashier');
+  v_out := public.public_event(p_slug);
+  if v_out is null then return null; end if;
+  select * into v from public.events e where e.slug = p_slug;
+  return v_out || jsonb_build_object(
+    -- when a price at the desk changes next
+    'next_at', (select min(r.at) from public.ticket_types y cross join lateral private.price_rules(v, y, true) r
+                 where y.event_id = v.id and not y.removed and r.at > now()
+                   and (private.price_now(v, y, true, r.at)).price <> (private.price_now(v, y, true)).price),
+    'types', coalesce((select jsonb_agg(x.value || jsonb_build_object('price', n.price, 'door', n.door) order by x.ordinality)
+      from jsonb_array_elements(v_out -> 'types') with ordinality x
+      join public.ticket_types y on y.id = (x.value ->> 'id')::uuid
+      cross join lateral private.price_now(v, y, true) n), '[]'::jsonb));
 end $$;
 
 create or replace function private.ticket_json(p_ticket public.tickets) returns jsonb
@@ -378,9 +490,9 @@ language sql stable security definer set search_path = '' as $$
     'plan', case when p_plan then p_event.plan end,
     'capacity', p_event.capacity, 'max_per_order', p_event.max_per_order, 'sales_open', p_event.sales_open,
     'sales_until', p_event.sales_until, 'pay_note', p_event.pay_note,
-    'door_always', p_event.door_always, 'door_show', p_event.door_show,
+    'price_rules', p_event.price_rules,
     'types', coalesce((select jsonb_agg(jsonb_build_object(
-          'id', y.id, 'zone', y.zone, 'kind', y.kind, 'name', y.name, 'price', y.price, 'door_price', y.door_price, 'capacity', y.capacity,
+          'id', y.id, 'zone', y.zone, 'kind', y.kind, 'name', y.name, 'price', y.price, 'prices', y.prices, 'capacity', y.capacity,
           'color', y.color, 'sort', y.sort,
           'sold', (select count(*) from public.tickets t where t.type_id = y.id and t.status = 'valid'))
         order by y.sort, y.id)
@@ -404,6 +516,7 @@ declare
   v_keep uuid[] := '{}';
   v_keys text[] := '{}';
   v_type_id uuid;
+  v_rules jsonb;
   v_constraint text;
   r record;
   e jsonb;
@@ -428,11 +541,13 @@ begin
     if jsonb_array_length(v_types) = 0 then raise exception 'no_types'; end if;
   end if;
 
+  v_rules := case when p ? 'price_rules' then private.clean_rules(p -> 'price_rules') else coalesce(v_old.price_rules, '[]') end;
+
   v_new_id := coalesce(v_id, gen_random_uuid());
   begin
     insert into public.events (id, slug, status, title, summary, description, place, address, map_url,
         starts_at, ends_at, poster, poster_small, hall_id, layout_id, plan, capacity, max_per_order,
-        sales_open, sales_until, pay_note, door_always, door_show)
+        sales_open, sales_until, pay_note, price_rules)
     values (v_new_id, v_slug, v_status, private.obj(p -> 'title'), private.obj(p -> 'summary'),
         private.obj(p -> 'description'), private.obj(p -> 'place'), private.obj(p -> 'address'),
         coalesce(p ->> 'map_url', ''), nullif(p ->> 'starts_at', '')::timestamptz, nullif(p ->> 'ends_at', '')::timestamptz,
@@ -442,7 +557,7 @@ begin
         nullif(p -> 'plan', 'null'::jsonb), (p ->> 'capacity')::int, coalesce((p ->> 'max_per_order')::int, 10),
         coalesce((p ->> 'sales_open')::boolean, true), nullif(p ->> 'sales_until', '')::timestamptz,
         private.obj(p -> 'pay_note'),
-        coalesce((p ->> 'door_always')::boolean, v_old.door_always, false), coalesce((p ->> 'door_show')::boolean, v_old.door_show, true))
+        v_rules)
     on conflict (id) do update set
         slug = excluded.slug, status = excluded.status, title = excluded.title, summary = excluded.summary,
         description = excluded.description, place = excluded.place, address = excluded.address,
@@ -451,7 +566,7 @@ begin
         layout_id = excluded.layout_id, plan = excluded.plan, capacity = excluded.capacity,
         max_per_order = excluded.max_per_order, sales_open = excluded.sales_open,
         sales_until = excluded.sales_until, pay_note = excluded.pay_note,
-        door_always = excluded.door_always, door_show = excluded.door_show;
+        price_rules = excluded.price_rules;
   exception when unique_violation then
     get stacked diagnostics v_constraint = constraint_name;
     if v_constraint = 'events_slug_key' then raise exception 'slug_taken'; end if;
@@ -471,14 +586,14 @@ begin
       end if;
       update public.ticket_types set zone = nullif(e ->> 'zone', ''), kind = coalesce(e ->> 'kind', 'entry'),
           name = private.obj(e -> 'name'), price = coalesce((e ->> 'price')::numeric, 0),
-          door_price = case when e ? 'door_price' then (e ->> 'door_price')::numeric else door_price end, -- an older page does not send it
+          prices = case when p ? 'price_rules' then private.clean_prices(e -> 'prices', v_rules) else prices end, -- an older page does not send them
           capacity = (e ->> 'capacity')::int, color = coalesce(nullif(e ->> 'color', ''), '#ffe500'),
           sort = coalesce((e ->> 'sort')::int, 0)
        where id = v_type_id;
     else
-      insert into public.ticket_types (event_id, zone, kind, name, price, door_price, capacity, color, sort)
+      insert into public.ticket_types (event_id, zone, kind, name, price, prices, capacity, color, sort)
       values (v_new_id, nullif(e ->> 'zone', ''), coalesce(e ->> 'kind', 'entry'), private.obj(e -> 'name'),
-          coalesce((e ->> 'price')::numeric, 0), (e ->> 'door_price')::numeric, (e ->> 'capacity')::int,
+          coalesce((e ->> 'price')::numeric, 0), private.clean_prices(e -> 'prices', v_rules), (e ->> 'capacity')::int,
           coalesce(nullif(e ->> 'color', ''), '#ffe500'), coalesce((e ->> 'sort')::int, 0))
       returning id into v_type_id;
     end if;
@@ -529,11 +644,31 @@ begin
   return jsonb_build_object('id', v_new_id, 'slug', v_slug);
 end $$;
 
+-- As in the sales file; a price that started changes the pre-built pages too.
+create or replace function private.sale_tick() returns void
+language plpgsql security definer set search_path = '' as $$
+begin
+  if exists (select 1 from public.sales s
+               join private.site_rebuild r on r.id = 1
+              cross join lateral (values (s.starts_at), (s.ends_at)) b(at)
+              where s.active and b.at <= now() and b.at > coalesce(r.changed_at, '-infinity'::timestamptz))
+     or exists (select 1 from public.events e
+               join private.site_rebuild r on r.id = 1
+              cross join lateral jsonb_array_elements(e.price_rules) x(rule)
+              cross join lateral (select private.rule_from(e, x.rule) as at) b
+              where e.status = 'published' and e.starts_at > now() - interval '1 day' and x.rule ->> 'place' <> 'desk'
+                and b.at <= now() and b.at > coalesce(r.changed_at, '-infinity'::timestamptz) and b.at > '-infinity'::timestamptz) then
+    perform private.site_changed();
+  end if;
+end $$;
+
 -- =====================================================================
 -- Who may run what
 -- =====================================================================
-revoke all on function private.door_from(public.events), private.door_open(public.events), private.sale_lines(uuid, jsonb),
-  private.make_order(jsonb, uuid), private.ticket_json(public.tickets), private.admin_json(public.events, boolean),
+revoke all on function private.rule_from(public.events, jsonb), private.price_rules(public.events, public.ticket_types, boolean),
+  private.price_now(public.events, public.ticket_types, boolean, timestamptz), private.prices_later(public.events, public.ticket_types),
+  private.clean_rules(jsonb), private.clean_prices(jsonb, jsonb), private.sale_lines(uuid, jsonb), private.make_order(jsonb, uuid),
+  private.card_json(public.events), private.ticket_json(public.tickets), private.admin_json(public.events, boolean), private.sale_tick(),
   public.public_event(text), public.staff_event(text), public.save_event(jsonb) from public, anon, authenticated;
 grant execute on function public.public_event(text) to anon, authenticated, service_role;
 grant execute on function public.staff_event(text), public.save_event(jsonb) to authenticated;

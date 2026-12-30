@@ -50,6 +50,8 @@ export function timeRange(start: string, end?: string | null): string {
 }
 /** 16 January 2027, 19:00 */
 export const dateTime = (iso: string, lang: Lang) => `${fmt(iso, lang, { day: 'numeric', month: 'long', year: 'numeric' })}, ${clock(iso)}`;
+/** 25 January, or 25 January, 18:00 when it is not midnight. */
+export const dayTime = (iso: string, lang: Lang) => fmt(iso, lang, { day: 'numeric', month: 'long' }) + (clock(iso) === '00:00' ? '' : `, ${clock(iso)}`);
 
 /**
  * Digits only, with the country code: 054-779-8676 -> 972547798676.

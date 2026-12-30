@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { atDoor, discountOf, priceOrder, salePrice } from '../src/lib/price.ts';
+import { deskEvent, discountOf, priceOf, priceOrder, salePrice, siteEvent } from '../src/lib/price.ts';
 
 const NOW = Date.parse('2027-01-01T10:00:00Z');
 const sale = (more = {}) => ({ id: 's1', name: {}, percent: 20, amount: null, price: null, types: [], min_qty: 1, per_order: null, left: null, ends_at: null, ...more });
@@ -53,11 +53,26 @@ test('the price tag of a type', () => {
   assert.equal(salePrice(type, undefined, NOW), null);
 });
 
-test('the desk: door prices from their hour on, and no sales on them', () => {
-  const ev = (more = {}) => ({ types: [{ id: 'a', price: 100, door_price: 120 }, { id: 'b', price: 80, door_price: null }], sales: [sale(), sale({ id: 's2', types: ['a'] })], door_from: '2027-01-01T10:00:00Z', ...more });
-  const on = atDoor(ev(), NOW);
-  assert.deepEqual([on.types.map((x) => x.price), on.sales.map((s) => [s.id, s.types])], [[120, 80], [['s1', ['b']]]]);
-  assert.deepEqual(atDoor(ev({ door_from: null }), NOW).types.map((x) => x.price), [120, 80]);
-  assert.deepEqual(atDoor(ev({ types: [{ id: 'a', price: 100, door_price: 0 }] }), NOW).types.map((x) => x.price), [0]);
-  for (const same of [ev({ door_from: '2027-01-01T10:00:01Z' }), ev({ door_from: undefined }), ev({ types: [{ id: 'a', price: 100 }] })]) assert.equal(atDoor(same, NOW), same);
+test('the desk: no sales on a price of its own', () => {
+  const ev = { types: [{ id: 'a', price: 120, door: true }, { id: 'b', price: 80, door: false }], sales: [sale(), sale({ id: 's2', types: ['a'] })] };
+  assert.deepEqual(deskEvent(ev).sales.map((s) => [s.id, s.types]), [['s1', ['b']]]);
+  const plain = { ...ev, types: [{ id: 'a', price: 120 }] };
+  assert.equal(deskEvent(plain), plain); // an old database
+});
+
+test('the site: a price that has started since the answer', () => {
+  const later = [{ at: '2027-01-01T10:00:00Z', price: 110, desk: false }, { at: '2027-01-01T11:00:00Z', price: 120, desk: false }, { at: null, price: 130, desk: true }];
+  const ev = { types: [{ id: 'a', price: 100, later }, { id: 'b', price: 80 }] };
+  assert.equal(siteEvent(ev, NOW - 1), ev);
+  assert.deepEqual(siteEvent(ev, NOW).types.map((t) => [t.price, t.later?.length]), [[110, 2], [80, undefined]]);
+  assert.deepEqual(siteEvent(ev, NOW + 7200e3).types.map((t) => [t.price, t.later?.length]), [[120, 1], [80, undefined]]);
+});
+
+test('of several prices the one that started last counts', () => {
+  const r = (at, place, price) => ({ at, place, price });
+  const both = (rules) => [false, true].map((desk) => priceOf(100, rules, desk, 10));
+  assert.deepEqual(both([]), [100, 100]);
+  assert.deepEqual(both([r(5, 'both', 110), r(3, 'desk', 130), r(11, 'both', 150), r(NaN, 'both', 160)]), [110, 110]);
+  assert.deepEqual(both([r(5, 'desk', 130), r(5, 'both', 110), r(5, 'both', 0)]), [0, 130]);
+  assert.deepEqual(both([r(-Infinity, 'site', 90), r(6, 'site', null)]), [90, 100]);
 });

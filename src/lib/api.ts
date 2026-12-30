@@ -89,7 +89,7 @@ export const scanTicket = (code: string, event: string, scan: string) => rpc<T.S
 /** tickets null = everything unpaid in the order. enter = ticket id to let in at once. */
 export const takePayment = (order: string, tickets: string[] | null, method: T.PayMethod, enter: string | null = null, scan: string | null = null) =>
   rpc<T.Result<{ amount: number; scan: T.ScanResult | null }, 'already_paid' | 'cancelled' | 'not_found'>>('take_payment', { p_order: order, p_tickets: tickets, p_method: method, p_enter: enter, p_scan: scan });
-/** The event for a sale at the desk, with the door prices. A database without them has only what visitors see. */
+/** The event for a sale at the desk, with the prices of the desk. A database without them has only what visitors see. */
 export const staffEvent = (slug: string) => rpc<Dated>('staff_event', { p_slug: slug }).then(dated, (e) => {
   if (/could not find the function/i.test(String(e))) return eventBySlug(slug);
   throw e;

@@ -6,7 +6,7 @@ import { PAY_METHODS, type Lang } from '../../lib/config';
 import { dateTime, money, normPhone, seatText, tr, validPhone, validTz } from '../../lib/format';
 import { planSeats } from '../../lib/plan';
 import { serverNow } from '../../lib/clock';
-import { atDoor, priceOrder, salePrice } from '../../lib/price';
+import { deskEvent, priceOrder, salePrice } from '../../lib/price';
 import type { EventFull, OrderError, OrderView, PayMethod, StaffEvent, TicketType, TicketView } from '../../lib/types';
 import { eventsText } from '../../i18n/events';
 import { useNow } from '../events/data';
@@ -45,8 +45,10 @@ export function NewSale({ event, gate, t, lang, onChanged, onFind, onAnother }: 
   const form = useRef<HTMLFormElement>(null);
   // The same order sent again carries the same id, so a lost answer never sells twice.
   const sent = useRef<{ body: string; id: string } | null>(null);
-  // Draws the sums again the moment a sale ends or the door prices start.
-  useNow(serverNow(), found && found !== 'failed' ? [found.door_from, ...(found.sales ?? []).map((s) => s.ends_at)] : undefined);
+  // Draws the sums again the moment a sale ends or a price changes.
+  const next = found && found !== 'failed' ? found.next_at : null;
+  const clock = useNow(serverNow(), found && found !== 'failed' ? [next, ...(found.sales ?? []).map((s) => s.ends_at)] : undefined);
+  const changed = !!next && Date.parse(next) <= clock;
 
   const load = async () => {
     try {
@@ -61,6 +63,9 @@ export function NewSale({ event, gate, t, lang, onChanged, onFind, onAnother }: 
   };
   useEffect(() => void load(), []);
   useEffect(() => {
+    if (changed) void load();
+  }, [changed]);
+  useEffect(() => {
     if (error) form.current?.querySelector('.st-error')?.scrollIntoView({ block: 'center' });
   }, [error]);
 
@@ -74,8 +79,7 @@ export function NewSale({ event, gate, t, lang, onChanged, onFind, onAnother }: 
       </div>
     );
   const now = serverNow();
-  const full = atDoor(found, now);
-  const hasDoor = found.types.some((x) => x.door_price != null);
+  const full = deskEvent(found);
   if (full.state === 'cancelled' || !full.types.length) return <p class="st-center">{t.saleClosed}</p>;
 
   const publicSeat = new Map(full.seats.map((s) => [s.k, s]));
@@ -203,7 +207,8 @@ export function NewSale({ event, gate, t, lang, onChanged, onFind, onAnother }: 
 
   return (
     <form ref={form} onSubmit={submit} noValidate>
-      {hasDoor && (full !== found ? <p class="st-notice">{t.doorNow}</p> : <p class="st-help">{t.doorLater(dateTime(found.door_from!, lang))}</p>)}
+      {full.types.some((x) => x.door) && <p class="st-notice">{t.doorNow}</p>}
+      {next && !changed && <p class="st-help">{t.priceNext(dateTime(next, lang))}</p>}
       {full.plan && (seatTypes.length > 0 || entry.some((x) => x.zone)) && (
         <div class="st-box">
           <p class="st-label">{seatTypes.length ? t.seatsOnPlan : t.tickets}</p>

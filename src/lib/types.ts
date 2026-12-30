@@ -124,7 +124,9 @@ export interface TicketType {
   kind: 'entry' | 'seat';
   name: L10n;
   price: number;
-  door_price?: number | null; // sold at the desk; visitors get it only when the event shows it
+  // Other prices the event shows: site prices to come, and the price of the desk where it is another one (at null = already on).
+  later?: { at: string | null; price: number; desk: boolean }[];
+  door?: boolean; // only from staff_event: this price is for the desk alone
   color: string;
   left: number | null; // null = no limit; never above 50 (then "many")
 }
@@ -143,7 +145,7 @@ export interface EventFull extends EventCard {
   sales?: PublicSale[]; // running now, oldest first; missing with an old database
   seats: PublicSeat[];
   signup_url: string | null; // etude events: the button leads here
-  door_from?: string | null; // only from staff_event: when the door prices start, null = always
+  next_at?: string | null; // only from staff_event: when a price at the desk changes next
 }
 
 // ---------- Ordering ----------
@@ -183,7 +185,7 @@ export interface TicketView {
   seat_key?: string | null; // the seat in the event's plan
   price: number;
   amount: number; // after the discount
-  at_door?: boolean; // sold at the door price
+  at_door?: boolean; // sold at a price for the desk alone
   paid: boolean;
   entered_at: string | null;
   status: 'valid' | 'cancelled';
@@ -248,6 +250,8 @@ export interface StaffOrder extends Omit<OrderView, 'event' | 'can_cancel'> {
 }
 
 // ---------- Admin ----------
+/** Another price from a moment on (now / the day of the event / at) in a place. Of those that have started the last one counts. */
+export interface PriceRule { when: 'now' | 'day' | 'at'; at: string | null; place: 'desk' | 'site' | 'both'; show: boolean }
 export interface AdminEvent {
   id: string; slug: string; status: 'draft' | 'published' | 'cancelled';
   title: L10n; summary: L10n; description: L10n; place: L10n; address: L10n; map_url: string;
@@ -256,8 +260,8 @@ export interface AdminEvent {
   hall_id: string | null; layout_id: string | null; plan: Plan | null;
   capacity: number | null; max_per_order: number;
   sales_open: boolean; sales_until: string | null; pay_note: L10n;
-  door_always?: boolean; door_show?: boolean; // the door price: always or from the day of the event; shown to visitors or not
-  types: { id: string; zone: string | null; kind: 'entry' | 'seat'; name: L10n; price: number; door_price?: number | null; capacity: number | null; color: string; sort: number; sold: number }[];
+  price_rules?: PriceRule[]; // missing with an old database
+  types: { id: string; zone: string | null; kind: 'entry' | 'seat'; name: L10n; price: number; prices?: (number | null)[]; capacity: number | null; color: string; sort: number; sold: number }[]; // prices: by price_rules, null = unchanged
   sold_seats: string[]; // seat keys with a valid ticket
   stats: { sold: number; paid: number; entered: number; revenue: number; due: number };
 }
@@ -276,7 +280,7 @@ export interface Sale {
 // `seats` comes from planSeats(plan) (only for seat zones).
 export interface SaveEvent extends Omit<AdminEvent, 'id' | 'types' | 'sold_seats' | 'stats'> {
   id: string | null;
-  types: { id: string | null; zone: string | null; kind: 'entry' | 'seat'; name: L10n; price: number; door_price: number | null; capacity: number | null; color: string; sort: number }[];
+  types: { id: string | null; zone: string | null; kind: 'entry' | 'seat'; name: L10n; price: number; prices: (number | null)[]; capacity: number | null; color: string; sort: number }[];
   seats: { key: string; zone: string; place: 'row' | 'table'; row: string; seat: string; off: boolean }[];
 }
 export interface Payment {

@@ -1,6 +1,6 @@
 // What an order costs: sales and promo codes. The one place on the pages that counts it.
 // private.sale_lines() in the database counts by the same rules; tests/db.test.mjs holds the two together.
-import type { EventFull, PublicSale } from './types';
+import type { EventFull, PriceRule, PublicSale } from './types';
 
 export interface PromoRule { code: string; percent: number | null; amount: number | null }
 /** One ticket of the order: entry tickets first, in the order of event.types, then the seats in the order they are sent. */
@@ -35,15 +35,37 @@ const fits = (sale: PublicSale, type: string) => !sale.types.length || sale.type
 export const saleOpen = (sale: PublicSale, now: number) => (!sale.ends_at || Date.parse(sale.ends_at) > now) && sale.left !== 0;
 
 /**
- * The event as the desk sells it. Once the door prices start, a type that has one costs that much and gets no sale;
- * its tickets still count towards the size of the order. private.make_order() does the same.
+ * What a ticket costs at `now`, by the event's other prices: of those that have started for this place the last one counts.
+ * Of two that start together: the one for this place alone, then the later in the list. private.price_now() does the same.
  */
-export function atDoor(event: EventFull, now: number): EventFull {
-  const own = new Set(event.types.filter((t) => t.door_price != null).map((t) => t.id));
-  if (!own.size || event.door_from === undefined || (event.door_from && Date.parse(event.door_from) > now)) return event;
+export function priceOf(base: number, rules: { at: number; place: PriceRule['place']; price: number | null }[], desk: boolean, now: number): number {
+  let best: (typeof rules)[number] | undefined;
+  for (const r of rules) {
+    if (r.price === null || !(r.at <= now) || (r.place !== 'both' && r.place !== (desk ? 'desk' : 'site'))) continue;
+    if (!best || r.at > best.at || (r.at === best.at && (r.place !== 'both' || best.place === 'both'))) best = r;
+  }
+  return best?.price ?? base;
+}
+
+/** The event for visitors at `now`: site prices that have started since the database answered are in force. */
+export function siteEvent(event: EventFull, now: number): EventFull {
+  const started = (t: EventFull['types'][number]) => t.later?.filter((l) => !l.desk && l.at && Date.parse(l.at) <= now) ?? [];
+  if (!event.types.some((t) => started(t).length)) return event;
   return {
     ...event,
-    types: event.types.map((t) => ({ ...t, price: t.door_price ?? t.price })),
+    types: event.types.map((t) => {
+      const on = started(t);
+      return on.length ? { ...t, price: on[on.length - 1].price, later: t.later!.filter((l) => !on.includes(l)) } : t;
+    }),
+  };
+}
+
+/** The event as the desk sells it: a price for the desk alone gets no sale, but its tickets count towards the size of the order. */
+export function deskEvent(event: EventFull): EventFull {
+  const own = new Set(event.types.filter((t) => t.door).map((t) => t.id));
+  if (!own.size) return event;
+  return {
+    ...event,
     sales: event.sales
       ?.map((s) => ({ ...s, types: (s.types.length ? s.types : event.types.map((t) => t.id)).filter((id) => !own.has(id)) }))
       .filter((s) => s.types.length),

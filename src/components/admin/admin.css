@@ -64,7 +64,6 @@
 .ad-error, .ad p.ad-error{ margin:.3rem 0 0; color:var(--ad-red); font-weight:700; font-size:.85rem; }
 .ad-bad input, .ad-bad textarea, .ad-bad select{ border-color:var(--ad-red) !important; }
 .ad-grid{ display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:0 .9rem; align-items:start; }
-.ad-grid-4{ grid-template-columns:repeat(4,minmax(0,1fr)); }
 .ad-grid-3{ grid-template-columns:repeat(3,minmax(0,1fr)); }
 .ad-short{ max-width:22rem; margin-block-start:1rem; }
 
@@ -137,7 +136,8 @@ form.ad-rename{ flex-direction:row; flex-wrap:wrap; gap:.4rem; }
 .ad-type{ border:1px solid var(--line); margin:0 0 .75rem; padding:.5rem .75rem 0; min-width:0; }
 .ad-type legend, .ad-cancel legend{ font-weight:800; font-size:.85rem; padding-inline:.35rem; }
 .ad-zone{ display:grid; grid-template-columns:18px minmax(0,1fr) 9rem; gap:.75rem; align-items:center; border-block-end:1px solid var(--line); padding-block-start:.6rem; }
-.ad-zone-door{ grid-template-columns:18px minmax(0,1fr) 9rem 9rem; }
+.ad-same{ font-weight:500; color:var(--bone-dim); }
+.ad-rule-end{ display:flex; flex-wrap:wrap; gap:0 1rem; align-items:center; justify-content:space-between; padding-block-end:.5rem; }
 .ad-zone-name{ display:flex; flex-direction:column; margin-block-end:.75rem; }
 .ad-swatch{ width:18px; height:18px; margin-block-end:.75rem; }
 .ad-planbox{ margin-block:.5rem; }
@@ -224,10 +224,7 @@ form.ad-rename{ flex-direction:row; flex-wrap:wrap; gap:.4rem; }
   .ad-log li{ grid-template-columns:1fr; }
 }
 @media (max-width:760px){
-  .ad-grid, .ad-grid-3, .ad-grid-4, .ad-preview{ grid-template-columns:minmax(0,1fr); }
-  .ad-zone-door{ grid-template-columns:18px repeat(2,minmax(0,1fr)); }
-  .ad-zone-door .ad-zone-name{ grid-column:2 / -1; margin-block-end:0; }
-  .ad-zone-door .ad-zone-name + *{ grid-column:2; }
+  .ad-grid, .ad-grid-3, .ad-preview{ grid-template-columns:minmax(0,1fr); }
   .ad-btn, .ad-chips button, .ad-check{ min-height:44px; }
   .ad input:not([type=checkbox]):not([type=radio]):not(.pl-editor input), .ad select:not(.pl-editor select), .ad textarea:not(.pl-editor textarea){ min-height:44px; font-size:16px; }
   .ad-top{ gap:0 .75rem; }

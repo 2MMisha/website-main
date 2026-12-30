@@ -1,9 +1,9 @@
-import { useEffect, useState } from 'preact/hooks';
+import { useEffect, useMemo, useState } from 'preact/hooks';
 import { SITE, type Lang } from '../../lib/config';
 import { eventBySlug } from '../../lib/api';
-import { dateLong, dateTime, money, priceRange, timeRange, tr } from '../../lib/format';
+import { dateLong, dateTime, dayTime, money, priceRange, timeRange, tr } from '../../lib/format';
 import { serverNow } from '../../lib/clock';
-import { salePrice } from '../../lib/price';
+import { salePrice, siteEvent } from '../../lib/price';
 import type { EventFull } from '../../lib/types';
 import { eventsText } from '../../i18n/events';
 import { Poster } from './Cards';
@@ -42,10 +42,11 @@ function Countdown({ end, from }: { end: number; from: number }) {
 
 export default function EventView({ lang, initial, builtAt }: { lang: Lang; initial: EventFull; builtAt: number }) {
   const t = eventsText[lang];
-  const [event, setEvent] = useState<EventFull | null>(initial);
+  const [answer, setEvent] = useState<EventFull | null>(initial);
   const [ordering, setOrdering] = useState(false);
   const [copied, setCopied] = useState(false);
-  const now = useNow(builtAt, event?.sales?.map((s) => s.ends_at));
+  const now = useNow(builtAt, [...(answer?.sales ?? []).map((s) => s.ends_at), ...(answer?.types ?? []).flatMap((x) => x.later?.map((l) => l.at) ?? [])]);
+  const event = useMemo(() => answer && siteEvent(answer, now), [answer, now]);
 
   /** Fresh data from the database; on failure the page keeps what it has. */
   const reload = async (): Promise<EventFull | null> => {
@@ -67,8 +68,9 @@ export default function EventView({ lang, initial, builtAt }: { lang: Lang; init
   }, []);
 
   const state = event ? stateAt(event, now) : 'closed';
-  // A sale ran out: the prices here switch by themselves; ask what is on now.
-  const ended = event?.sales?.filter((s) => s.ends_at && Date.parse(s.ends_at) <= now).length ?? 0;
+  // A sale ran out or a new price started: the prices here switch by themselves; ask what is on now.
+  const past = (at: string | null) => !!at && Date.parse(at) <= now;
+  const ended = (answer?.sales?.filter((s) => past(s.ends_at)).length ?? 0) + (answer?.types.flatMap((x) => x.later ?? []).filter((l) => past(l.at)).length ?? 0);
   useEffect(() => {
     if (ended) reload();
   }, [ended]);
@@ -112,8 +114,8 @@ export default function EventView({ lang, initial, builtAt }: { lang: Lang; init
   const url = () => `${SITE}/${lang}/events/${event.slug}/`;
   const sales = state === 'open' ? openSales(event, now) : [];
   const saleOf = (type: { id: string; price: number }) => (state === 'open' ? salePrice(type, event.sales, now) : null);
-  // With sales the numbers are counted here, so they stay right after one ends.
-  const counted = !!event.sales?.length && event.types.length > 0;
+  // With sales or a price that has just started the numbers are counted here, so they stay right.
+  const counted = (!!event.sales?.length || event !== answer) && event.types.length > 0;
   const current = counted ? event.types.map((x) => saleOf(x)?.price ?? x.price) : [];
   const prices = counted ? { price_from: Math.min(...current), price_to: Math.max(...current) } : event;
   const fullFrom = counted ? Math.min(...event.types.map((x) => x.price)) : 0;
@@ -208,9 +210,11 @@ export default function EventView({ lang, initial, builtAt }: { lang: Lang; init
                           <span class="ev-swatch" style={{ background: type.color }} />
                           <span dir="auto">
                             {tr(type.name, lang)}
-                            {(state === 'open' || state === 'closed') && type.door_price != null && type.door_price !== type.price && (
-                              <small class="ev-door">{t.atDoor(type.door_price ? money(type.door_price) : t.free)}</small>
-                            )}
+                            {(state === 'open' || state === 'closed') && type.later?.filter((l) => l.desk || state === 'open').map((l) => {
+                              const sum = l.price ? money(l.price) : t.free;
+                              const date = l.at ? dayTime(l.at, lang) : '';
+                              return <small class="ev-later" key={`${l.at}${l.desk}`}>{!l.desk ? t.priceFrom(date, sum) : date ? t.atDoorFrom(date, sum) : t.atDoor(sum)}</small>;
+                            })}
                           </span>
                           {state === 'open' && type.left !== null && type.left <= 10 && (
                             <em>{type.left > 0 ? t.left(type.left) : t.none}</em>

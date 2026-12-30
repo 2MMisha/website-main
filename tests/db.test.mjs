@@ -6,7 +6,7 @@ import { pgcrypto } from '@electric-sql/pglite/contrib/pgcrypto';
 import { readdirSync, readFileSync } from 'node:fs';
 import { test, before } from 'node:test';
 import assert from 'node:assert/strict';
-import { atDoor, priceOrder } from '../src/lib/price.ts';
+import { deskEvent, priceOf, siteEvent, priceOrder } from '../src/lib/price.ts';
 
 let db;
 const uid = (n) => `00000000-0000-0000-0000-0000000000${String(n).padStart(2, '0')}`;
@@ -1083,9 +1083,13 @@ test('sales: loads without the push file, which still loads afterwards', async (
   }
 });
 
-// ---------- The price at the door ----------
-const DOOR_SQL = '20261230150000_door_price.sql';
-const doorTypes = [{ ...eventInput().types[0], door_price: 120 }, { ...seatType, door_price: 130 }, { ...eventInput().types[0], name: { ru: 'Без цены на месте' }, price: 80, sort: 2 }];
+// ---------- Prices by time and place ----------
+const PRICES_SQL = '20261230180000_prices.sql';
+const hours = (n) => new Date(Date.now() + n * 3600_000).toISOString();
+const rule = (over = {}) => ({ when: 'now', at: null, place: 'desk', show: true, ...over });
+/** Three types: two entry tickets and a seat, each with its price for every rule. */
+const withPrices = (a, seat, c) => [{ ...eventInput().types[0], prices: a }, { ...seatType, prices: seat }, { ...eventInput().types[0], name: { ru: 'Третий' }, price: 80, prices: c, sort: 2 }];
+const priceEvent = (slug, rules, a, seat, c, over = {}) => makeEvent({ slug, types: withPrices(a, seat, c), seats: seatsOf(6), price_rules: rules, ...over });
 const desk = (ev) => call('cashier', 'staff_event', [ev.slug]);
 const sell = async (ev, over) => {
   const r = await call('cashier', 'staff_create_order', [order(ev, { expect: undefined, ...over })]);
@@ -1093,20 +1097,36 @@ const sell = async (ev, over) => {
   return { ...r, view: await view(r.token) };
 };
 const cost = (o) => o.view.tickets.map((t) => [t.price, t.amount, t.at_door]);
+const setRules = (ev, rules) => db.query('update public.events set price_rules = $2 where id = $1', [ev.id, JSON.stringify(rules)]);
 
-test('door: the migration runs again after the sales file and keeps what is set', async () => {
-  const ev = await makeEvent({ slug: 'door-again', types: doorTypes, seats: seatsOf(2), door_always: true, door_show: false });
+test('prices: the migration runs again after the sales file and keeps what is set', async () => {
+  const rules = [rule({ show: false }), rule({ when: 'at', at: '2027-01-25T00:00:00+02:00', place: 'both' })];
+  const ev = await priceEvent('price-again', rules, [120, 110], [130, null], [null, '90.555']);
   await db.exec(sqlFile(SALES_SQL));
-  await db.exec(sqlFile(DOOR_SQL));
-  await db.exec(sqlFile(DOOR_SQL));
+  await db.exec(sqlFile(PRICES_SQL));
+  await db.exec(sqlFile(PRICES_SQL));
   const again = await call('admin', 'admin_event', [ev.id]);
-  assert.deepEqual([again.types.map((t) => t.door_price), again.door_always, again.door_show], [[120, 130, null], true, false]);
+  assert.deepEqual(again.types.map((t) => t.prices), [[120, 110], [130, null], [null, 90.56]]);
+  assert.deepEqual(again.price_rules.map((r) => [r.when, r.at && new Date(r.at).toISOString(), r.place, r.show]), [['now', null, 'desk', false], ['at', '2027-01-24T22:00:00.000Z', 'both', true]]);
 });
 
-test('door: dearer or cheaper at the desk, the site price stays for visitors', async () => {
+test('prices: one price at the door from the first version becomes a rule', async () => {
+  const ev = await priceEvent('price-first', [], [], [], []);
+  const none = await makeEvent({ slug: 'price-first-none' });
+  await db.exec(`alter table public.ticket_types add column door_price numeric; alter table public.events add column door_always boolean not null default false, add column door_show boolean not null default true`);
+  await db.query('update public.ticket_types set door_price = price + 20 where event_id = $1 and sort < 2', [ev.id]);
+  await db.query('update public.events set door_show = false where id = $1', [ev.id]);
+  await db.exec(sqlFile(PRICES_SQL));
+  const now = await call('admin', 'admin_event', [ev.id]);
+  assert.deepEqual([now.price_rules, now.types.map((t) => t.prices)], [[{ at: null, when: 'day', place: 'desk', show: false }], [[120], [170], []]]);
+  assert.deepEqual((await call('admin', 'admin_event', [none.id])).price_rules, []);
+  assert.equal((await one(`select count(*)::int n from information_schema.columns where column_name in ('door_price', 'door_always', 'door_show')`)).n, 0);
+});
+
+test('prices: dearer or cheaper at the desk, the site price stays for visitors', async () => {
   await noSales();
-  const ev = await makeEvent({ slug: 'door-sell', types: doorTypes, seats: seatsOf(6), door_always: true });
-  const [a, vip, c] = ev.types.map((t) => t.id);
+  const ev = await priceEvent('price-desk', [rule()], [120], [130], [null]);
+  const [a, , c] = ev.types.map((t) => t.id);
   const items = [{ type: a, qty: 1 }, { type: c, qty: 1 }];
   const site = await buy(ev, { items, seats: ['r:0:0'], expect: 330 });
   assert.deepEqual(cost(site), [[100, 100, false], [80, 80, false], [150, 150, false]]);
@@ -1117,30 +1137,77 @@ test('door: dearer or cheaper at the desk, the site price stays for visitors', a
   // the page's own sum must be the right one
   const wrong = await call('cashier', 'staff_create_order', [order(ev, { items: [{ type: a, qty: 1 }], expect: 100 })]);
   assert.deepEqual([wrong.error, wrong.detail], ['price_changed', 120]);
-  // a visitor cannot ask for the door price
-  const sly = await call('anon', 'create_order', [order(ev, { seats: ['r:0:2'], items: [], expect: 130, door: true, at_door: true })]);
+  // a visitor cannot ask for the price of the desk
+  const sly = await call('anon', 'create_order', [order(ev, { seats: ['r:0:2'], items: [], expect: 130, door: true, at_door: true, desk: true })]);
   assert.deepEqual([sly.error, sly.detail], ['price_changed', 150]);
   const found = (await call('admin', 'event_report', [ev.id])).orders.find((x) => x.id === o.id);
   assert.deepEqual(found.tickets.map((t) => t.at_door), [true, false, true]);
 });
 
-test('door: free at the door, and a price of 0 is not "no price"', async () => {
-  const ev = await makeEvent({ slug: 'door-free', types: [{ ...eventInput().types[0], door_price: 0 }], door_always: true });
-  const o = await sell(ev, { items: [{ type: ev.types[0].id, qty: 2 }], expect: 0 });
-  assert.deepEqual([o.view.total, o.view.tickets.map((t) => t.paid)], [0, [true, true]]);
-  await rejects(call('admin', 'save_event', [asInput(ev, { types: [{ ...ev.types[0], door_price: -1 }] })]), /door_price_check/);
+test('prices: from a time on, on the site, at the desk or both', async () => {
+  await noSales();
+  const ev = await priceEvent('price-time', [rule()], [110], [160], [null]);
+  const both = async () => [cost(await buy(ev, { expect: (await full(ev)).types[0].price }))[0], cost(await sell(ev, {}))[0]];
+  const at = (h, place) => setRules(ev, [rule({ when: 'at', at: hours(h), place })]);
+  const was = [100, 100, false], is = [110, 110, false];
+  await at(1, 'both');
+  assert.deepEqual(await both(), [was, was]);
+  await at(-1, 'both');
+  assert.deepEqual(await both(), [is, is]);
+  await at(-1, 'site');
+  assert.deepEqual(await both(), [is, was]);
+  await at(-1, 'desk');
+  assert.deepEqual(await both(), [was, [110, 110, true]]);
+  // the gallery card and the page tell the price of now
+  await at(-1, 'site');
+  const card = (await call('anon', 'public_events')).find((e) => e.id === ev.id);
+  assert.deepEqual([card.price_from, card.price_to], [80, 160]);
+  assert.deepEqual((await full(ev)).types.map((t) => [t.price, t.later]), [[110, []], [160, []], [80, []]]);
+  const late = await call('anon', 'create_order', [order(ev, { expect: 100 })]);
+  assert.deepEqual([late.error, late.detail], ['price_changed', 110]);
 });
 
-test('door: on from midnight of the day in Israel, or six hours before a late start', async () => {
-  const from = async (start) => (await one(`select private.door_from(e)::timestamptz f from (select (jsonb_populate_record(null::public.events, jsonb_build_object('starts_at', $1::text, 'door_always', false))).*) e`, [start])).f.toISOString();
+test('prices: of several the one that started last counts', async () => {
+  const ev = await priceEvent('price-many', [rule(), rule(), rule()], [110, 120, 130], [null, null, null], [null, 90, null]);
+  const now = async () => [(await full(ev)).types.map((t) => t.price), (await desk(ev)).types.map((t) => t.price)];
+  const at = (h, place) => rule({ when: 'at', at: hours(h), place });
+  await setRules(ev, [at(-1, 'both'), at(-3, 'both'), at(-2, 'desk')]);
+  assert.deepEqual(await now(), [[110, 150, 90], [110, 150, 90]]);
+  await setRules(ev, [at(-3, 'both'), at(-2, 'both'), at(-1, 'desk')]);
+  assert.deepEqual(await now(), [[120, 150, 90], [130, 150, 90]]);
+  // together: the one for this place alone, then the later in the list
+  const t = hours(-1), same = (place) => rule({ when: 'at', at: t, place });
+  await setRules(ev, [same('desk'), same('both'), same('both')]);
+  assert.deepEqual(await now(), [[130, 150, 90], [110, 150, 90]]);
+});
+
+test('prices: free, and what is refused', async () => {
+  const ev = await makeEvent({ slug: 'price-free', types: [{ ...eventInput().types[0], prices: [0] }], price_rules: [rule()] });
+  const o = await sell(ev, { items: [{ type: ev.types[0].id, qty: 2 }], expect: 0 });
+  assert.deepEqual([o.view.total, o.view.tickets.map((t) => t.paid)], [0, [true, true]]);
+  const save = (over) => call('admin', 'save_event', [asInput(ev, over)]);
+  await rejects(save({ types: [{ ...ev.types[0], prices: [-1] }] }), /bad_price/);
+  for (const bad of [{ when: 'later' }, { place: 'moon' }, { when: 'at' }]) await rejects(save({ price_rules: [rule(bad)] }), /bad_rule/);
+  await rejects(save({ price_rules: 'x' }), /bad_rule/);
+  // prices without a rule are dropped, a rule without a price changes nothing
+  await save({ types: [{ ...ev.types[0], prices: [null, 5, 6] }] });
+  assert.deepEqual((await call('admin', 'admin_event', [ev.id])).types[0].prices, [null]);
+  assert.equal((await desk(ev)).types[0].price, 100);
+});
+
+test('prices: the day of the event begins at midnight in Israel, or six hours before a late start', async () => {
+  const from = async (start) => (await one(`select private.rule_from(jsonb_populate_record(null::public.events, jsonb_build_object('starts_at', $1::text)), '{"when":"day"}') f`, [start])).f.toISOString();
   assert.equal(await from('2027-02-02T18:30:00+02:00'), '2027-02-01T22:00:00.000Z');
   assert.equal(await from('2027-07-02T21:00:00+03:00'), '2027-07-01T21:00:00.000Z');
   assert.equal(await from('2027-02-02T00:30:00+02:00'), '2027-02-01T16:30:00.000Z');
-  const ev = await makeEvent({ slug: 'door-day', types: doorTypes, seats: seatsOf(4) });
+  const ev = await priceEvent('price-day', [rule({ when: 'day' })], [120], [130], [null]);
   const d = await desk(ev);
-  assert.equal(new Date(d.door_from).toISOString(), await from(ev.starts_at));
+  assert.equal(new Date(d.next_at).toISOString(), await from(ev.starts_at));
+  assert.deepEqual(d.types.map((t) => [t.price, t.door]), [[100, false], [150, false], [80, false]]);
   assert.deepEqual(cost(await sell(ev, { expect: 100 })), [[100, 100, false]]); // thirty days ahead
   await db.query(`update public.events set starts_at = now() + interval '5 minutes' where id = $1`, [ev.id]);
+  assert.deepEqual((await desk(ev)).types.map((t) => [t.price, t.door]), [[120, true], [130, true], [80, false]]);
+  assert.equal((await desk(ev)).next_at, null);
   assert.deepEqual(cost(await sell(ev, { expect: 120 })), [[120, 120, true]]);
   assert.deepEqual(cost(await buy(ev, { expect: 100 })), [[100, 100, false]]); // still on the site
   await db.query(`update public.events set starts_at = now() - interval '5 minutes' where id = $1`, [ev.id]);
@@ -1148,9 +1215,9 @@ test('door: on from midnight of the day in Israel, or six hours before a late st
   assert.equal((await call('anon', 'create_order', [order(ev)])).error, 'closed');
 });
 
-test('door: a sale leaves the door price alone, a promo code does not', async () => {
+test('prices: a sale leaves the price of the desk alone, not the one for everybody; a promo code works on both', async () => {
   await noSales();
-  const ev = await makeEvent({ slug: 'door-sale', types: doorTypes, seats: seatsOf(4), door_always: true });
+  const ev = await priceEvent('price-sale', [rule()], [120], [null], [null]);
   const [a, , c] = ev.types.map((t) => t.id);
   const id = await addSale({ percent: 50, event_id: ev.id, min_qty: 2 });
   assert.deepEqual(cost(await sell(ev, { items: [{ type: a, qty: 1 }, { type: c, qty: 1 }] })), [[120, 120, true], [80, 40, false]]);
@@ -1158,56 +1225,86 @@ test('door: a sale leaves the door price alone, a promo code does not', async ()
   await promo('DOOR-10', { percent: 10 });
   const o = await sell(ev, { items: [{ type: a, qty: 2 }], promo: 'DOOR-10', expect: 216 });
   assert.deepEqual([cost(o), o.view.promo_code], [[[120, 108, true], [120, 108, true]], 'DOOR-10']);
+  await setRules(ev, [rule({ place: 'both' })]);
+  assert.deepEqual(cost(await sell(ev, { items: [{ type: a, qty: 2 }], expect: 120 })), [[120, 60, false], [120, 60, false]]);
+  assert.deepEqual(cost(await buy(ev, { items: [{ type: a, qty: 2 }], expect: 120 })), [[120, 60, false], [120, 60, false]]);
   await noSales();
 });
 
-test('door: who sees it; an older admin page keeps it; a change rebuilds the site', async () => {
-  const ev = await makeEvent({ slug: 'door-eyes', types: doorTypes, seats: seatsOf(2) });
-  assert.deepEqual([ev.door_always, ev.door_show], [false, true]);
-  assert.deepEqual((await full(ev)).types.map((t) => t.door_price), [120, 130, null]);
-  assert.equal('door_from' in (await full(ev)), false);
-  const seats = seatsOf(2);
-  await call('admin', 'save_event', [asInput(ev, { seats, door_show: false })]);
-  const hidden = await full(ev);
-  assert.deepEqual(hidden.types.map((t) => t.door_price), [null, null, null]);
-  const d = await desk(ev);
-  assert.deepEqual(d.types.map((t) => [t.price, t.door_price]), [[100, 120], [150, 130], [80, null]]);
-  assert.deepEqual({ ...d, now: 0, types: 0, door_from: 0 }, { ...hidden, now: 0, types: 0, door_from: 0 });
-  // sent without the new fields
-  const { door_always, door_show, ...old } = asInput(ev, { seats });
-  await call('admin', 'save_event', [{ ...old, types: old.types.map(({ door_price, ...t }) => t) }]);
-  const kept = await call('admin', 'admin_event', [ev.id]);
-  assert.deepEqual([kept.types.map((t) => t.door_price), kept.door_always, kept.door_show], [[120, 130, null], false, false]);
-  await db.query('update private.site_rebuild set changed_at = null');
-  await call('admin', 'save_event', [asInput(kept, { seats, types: kept.types.map((t) => ({ ...t, door_price: null })) })]);
-  assert.notEqual((await one('select changed_at from private.site_rebuild')).changed_at, null);
-  assert.deepEqual((await desk(ev)).types.map((t) => t.door_price), [null, null, null]);
+test('prices: what visitors are told', async () => {
+  const later = async (ev) => (await full(ev)).types.map((t) => t.later.map((l) => [l.at && new Date(l.at).toISOString(), l.price, l.desk]));
+  const [t1, t2] = [hours(24), hours(48)];
+  const ev = await priceEvent('price-told', [rule(), rule({ when: 'at', at: t1, place: 'both' }), rule({ when: 'at', at: t2 })], [130, 110, 140], [null, 170, 170], [80, null, null]);
+  // the desk now, the site from t1, the desk from t2; the same price as on the site is not said twice
+  assert.deepEqual(await later(ev), [[[t1, 110, false], [null, 130, true], [t2, 140, true]], [[t1, 170, false]], []]);
+  await setRules(ev, [rule({ show: false }), rule({ when: 'at', at: t1, place: 'both', show: false }), rule({ when: 'at', at: t2 })]);
+  assert.deepEqual(await later(ev), [[[t2, 140, true]], [], []]);
+  // nothing hidden gets out, and the desk hears of it all
+  assert.doesNotMatch(JSON.stringify(await full(ev)), /130|price_rules|"prices"/);
+  assert.deepEqual((await desk(ev)).types.map((t) => [t.price, t.door]), [[130, true], [150, false], [80, true]]);
+  assert.equal(new Date((await desk(ev)).next_at).toISOString(), t1);
+  assert.equal('next_at' in (await full(ev)), false);
   assert.equal(await call('cashier', 'staff_event', ['no-such-event']), null);
   await rejects(call('anon', 'staff_event', [ev.slug]), /permission denied/);
 });
 
-test('door: the desk page and the database count the same', async () => {
+test('prices: an older admin page keeps them; a save and a start rebuild the site', async () => {
+  const ev = await priceEvent('price-old', [rule()], [120], [130], [null]);
+  const seats = seatsOf(6);
+  const { price_rules, ...old } = asInput(ev, { seats });
+  await call('admin', 'save_event', [{ ...old, types: old.types.map(({ prices, ...t }) => t) }]);
+  const kept = await call('admin', 'admin_event', [ev.id]);
+  assert.deepEqual([kept.price_rules, kept.types.map((t) => t.prices)], [ev.price_rules, [[120], [130], [null]]]);
+  const changed = async () => (await one(`select changed_at > now() - interval '30 seconds' c from private.site_rebuild`)).c;
+  const reset = (at = 'null') => db.query(`update private.site_rebuild set changed_at = ${at}`);
+  await reset();
+  await call('admin', 'save_event', [asInput(kept, { seats, price_rules: [], types: kept.types.map((t) => ({ ...t, prices: [] })) })]);
+  assert.equal(await changed(), true);
+  const tick = async (r) => {
+    await setRules(ev, [r]);
+    await reset(`now() - interval '1 hour'`);
+    await db.query('select private.sale_tick()');
+    return changed();
+  };
+  assert.equal(await tick(rule({ when: 'at', at: hours(-0.5), place: 'both' })), true);
+  assert.equal(await tick(rule({ when: 'at', at: hours(-2), place: 'both' })), false);
+  assert.equal(await tick(rule({ when: 'at', at: hours(0.5), place: 'both' })), false);
+  assert.equal(await tick(rule({ place: 'both' })), false);
+  assert.equal(await tick(rule({ when: 'at', at: hours(-0.5) })), false); // the desk is not on the site
+});
+
+test('prices: the pages and the database count the same', async () => {
   await noSales();
-  const priced = [[100, 120], [99.99, 60.5], [33.33, null], [0, 10]].map(([price, door_price], i) => ({ ...eventInput().types[0], name: { ru: `T${i}` }, price, door_price, sort: i }));
-  const ev = await makeEvent({ slug: 'door-cross', types: priced, door_always: true });
+  const base = [100, 99.99, 33.33, 0];
+  const ev = await makeEvent({ slug: 'price-cross', types: base.map((price, i) => ({ ...eventInput().types[0], name: { ru: `T${i}` }, price, sort: i })) });
   for (const [c, x] of [['Y-P15', { percent: 15 }], ['Y-A50', { amount: 50 }]]) await promo(c, x);
-  let seed = 11, sale = 0;
+  let seed = 11, sale = 0, own = 0;
   const rnd = (n) => Math.floor((seed = (seed * 48271) % 2147483647) / 2147483647 * n);
   for (let n = 0; n < 60; n++) {
-    if (n % 6 === 0) {
+    if (n % 5 === 0) {
       await noSales();
       for (let i = 0; i < 1 + rnd(3); i++) await addSale({ percent: 10 + rnd(60), event_id: ev.id, min_qty: 1 + rnd(3), type_ids: rnd(2) ? [] : ev.types.filter(() => rnd(2)).map((t) => t.id), max_tickets: rnd(2) ? null : 1 + rnd(4) });
     }
-    const f = atDoor(await desk(ev), Date.now());
+    const times = [hours(-3), hours(-2), hours(-1), hours(1)];
+    const rules = Array.from({ length: rnd(5) }, () => { const w = rnd(5); return rule({ ...(w ? { when: 'at', at: times[w - 1] } : {}), place: ['desk', 'site', 'both'][rnd(3)] }); });
+    const prices = base.map(() => rules.map(() => (rnd(3) ? rnd(20000) / 100 : null)));
+    await setRules(ev, rules);
+    for (const [i, t] of ev.types.entries()) await db.query('update public.ticket_types set prices = $2 where id = $1', [t.id, JSON.stringify(prices[i])]);
+    const atDesk = rnd(3) > 0;
+    const f = atDesk ? deskEvent(await desk(ev)) : siteEvent(await full(ev), Date.now());
+    // the table in the event editor
+    const want = (i, d) => priceOf(base[i], rules.map((r, k) => ({ at: r.at ? Date.parse(r.at) : -Infinity, place: r.place, price: prices[i][k] })), d, Date.now());
+    assert.deepEqual(f.types.map((t) => t.price), base.map((_, i) => want(i, atDesk)), `prices ${n}`);
+    own += f.types.some((t) => t.door);
     const qty = f.types.map(() => rnd(3));
     if (!qty.some(Boolean)) qty[2] = 1;
     const code = [null, null, 'Y-P15', 'Y-A50'][rnd(4)];
-    const want = priceOrder(f.types.flatMap((t, i) => Array(qty[i]).fill({ type: t.id, price: t.price })), f.sales,
+    const sum = priceOrder(f.types.flatMap((t, i) => Array(qty[i]).fill({ type: t.id, price: t.price })), f.sales,
       code && { code, percent: code === 'Y-P15' ? 15 : null, amount: code === 'Y-A50' ? 50 : null }, Date.now());
-    const o = await sell(ev, { items: f.types.map((t, i) => ({ type: t.id, qty: qty[i] })).filter((x) => x.qty), ...(code ? { promo: code } : {}), expect: want.total });
-    sale += want.by === 'sale';
-    assert.deepEqual(sums(o), [want.subtotal, want.discount, want.total], `cart ${n}`);
+    const o = await (atDesk ? sell : buy)(ev, { items: f.types.map((t, i) => ({ type: t.id, qty: qty[i] })).filter((x) => x.qty), ...(code ? { promo: code } : {}), expect: sum.total });
+    sale += sum.by === 'sale';
+    assert.deepEqual(sums(o), [sum.subtotal, sum.discount, sum.total], `cart ${n}`);
   }
-  assert.ok(sale > 5, String(sale));
+  assert.ok(sale > 5 && own > 5, `${sale} ${own}`);
   await noSales();
 });

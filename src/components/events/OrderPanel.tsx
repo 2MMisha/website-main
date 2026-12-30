@@ -94,6 +94,13 @@ export default function OrderPanel({ lang, event, open, onClose, reload }: Props
     if (used.current.some((s) => s.ends_at && Date.parse(s.ends_at) <= serverNow()) && count) setFormError({ code: 'sale_over' });
     used.current = (event.sales ?? []).filter((s) => priced.lines.some((l) => l.sale === s.id));
   }, [usedIds]);
+  // The same for a price that has just started.
+  const priceKey = event.types.map((x) => x.price).join();
+  const lastPrices = useRef(priceKey);
+  useEffect(() => {
+    if (lastPrices.current !== priceKey && count) setFormError({ code: 'price_changed' });
+    lastPrices.current = priceKey;
+  }, [priceKey]);
   // The usual rules stand next to each way to pay; only an event's own text is shown in full.
   const payNote = tr(event.pay_note, lang) === t.payDefault ? '' : tr(event.pay_note, lang);
 
